@@ -10,6 +10,7 @@
 */
 
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Constants, CUSTOM_SHAPE_KIND, ELEMENT_MAP_KIND, PICTURE_KIND, SHAPE_KIND } from '../Common';
 import { Data, Manager, Model, Scene } from '../index';
 import { Autotile } from './Autotile';
@@ -555,7 +556,7 @@ class MapPortion {
 				if (datas.shapeKind === SHAPE_KIND.CUSTOM && datas.gltfID !== -1 && pictureID === -1) {
 					const shape = Data.Shapes.get(CUSTOM_SHAPE_KIND.GLTF, datas.gltfID);
 					if (shape?.gltfScene) {
-						const clone = shape.gltfScene.clone();
+						const clone = SkeletonUtils.clone(shape.gltfScene);
 						const s = datas.scale;
 						clone.scale.set(s * position.scaleX, s * position.scaleY, s * position.scaleZ);
 						const localPosition = position.toVector3();
