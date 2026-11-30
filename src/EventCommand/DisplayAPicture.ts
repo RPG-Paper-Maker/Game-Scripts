@@ -163,9 +163,9 @@ class DisplayAPicture extends Base {
 				: isFaceset
 					? Data.Systems.facesetsSizeWidth
 					: isCharacter
-						? picture.image.width / Data.Systems.FRAMES
+						? picture.image.width / Data.Pictures.get(this.pictureKind, this.pictureID.getValue() as number).getFrames()
 						: isBattler
-							? picture.image.width / Data.Systems.battlersFrames
+							? picture.image.width / Data.Pictures.get(this.pictureKind, this.pictureID.getValue() as number).getFrames()
 							: isTileset
 								? this.indexWidth * Data.Systems.SQUARE_SIZE
 								: picture.image.width;

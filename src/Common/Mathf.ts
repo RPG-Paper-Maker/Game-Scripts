@@ -255,4 +255,13 @@ export class Mathf {
 	static nearZeroValue(value: number) {
 		return Math.abs(value) < this.EPS ? this.EPS : value;
 	}
+
+	/**
+	 * Returns the value as a finite number, or the fallback if it is not one.
+	 * @param value - The value to check
+	 * @param fallback - The value returned when value is not a finite number
+	 */
+	static finiteOr(value: unknown, fallback: number): number {
+		return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+	}
 }

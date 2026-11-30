@@ -1018,25 +1018,32 @@ class MoveObject extends Base {
 			return ORIENTATION.NONE;
 		}
 		const keys = ['centerX', 'centerZ', 'angleX', 'angleY', 'angleZ', 'scaleX', 'scaleY', 'scaleZ', 'opacity'];
+		const defaults = [50, 50, 0, 0, 0, 1, 1, 1, 1];
 		if (currentState.currentTime === -1) {
 			currentState.currentTime = 0;
-			currentState.transformStart = keys.map((key) => object.currentStateInstance[key].getValue() as number);
+			currentState.transformStart = keys.map((key, index) =>
+				Mathf.finiteOr(object.currentStateInstance[key].getValue(), defaults[index]),
+			);
 			currentState.transformEnd = parameters.values
 				.slice(0, 9)
 				.map((value: Model.DynamicValue, index: number) =>
-					parameters.checked[index] ? (value.getValue() as number) : currentState.transformStart[index],
+					parameters.checked[index]
+						? Mathf.finiteOr(value.getValue(), currentState.transformStart[index])
+						: currentState.transformStart[index],
 				);
 			currentState.transformPositionStart = object.position.clone();
 			currentState.transformCenterStart = object.currentCenterOffset.clone();
-			currentState.transformOffsetStart = [...object.transformationOffset];
+			currentState.transformOffsetStart = object.transformationOffset.map((value: number) =>
+				Mathf.finiteOr(value, 0),
+			);
 			currentState.transformOffsetEnd = parameters.values
 				.slice(9)
 				.map((value: Model.DynamicValue, index: number) =>
 					parameters.checked[index + 9]
-						? (value.getValue() as number)
+						? Mathf.finiteOr(value.getValue(), currentState.transformOffsetStart[index])
 						: currentState.transformOffsetStart[index],
 				);
-			currentState.transformTime = Math.max(0, (parameters.time.getValue() as number) * 1000);
+			currentState.transformTime = Math.max(0, Mathf.finiteOr(parameters.time.getValue(), 0) * 1000);
 			currentState.transformEquation = parameters.equation;
 		}
 		const duration = currentState.transformTime;
@@ -1048,10 +1055,13 @@ class MoveObject extends Base {
 			true,
 		);
 		for (let i = 0; i < keys.length; i++) {
+			if (!parameters.checked[i]) {
+				continue;
+			}
 			const value =
 				currentState.transformStart[i] +
 				(currentState.transformEnd[i] - currentState.transformStart[i]) * eased;
-			object.currentStateInstance[keys[i]].value = value;
+			object.currentStateInstance[keys[i]] = Model.DynamicValue.createNumberDouble(value);
 		}
 		const offset = currentState.transformOffsetStart.map(
 			(value: number, index: number) => value + (currentState.transformOffsetEnd[index] - value) * eased,

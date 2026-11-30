@@ -130,7 +130,9 @@ class Player extends Base {
 
 		// Battler
 		this.battler = Data.Pictures.getPictureCopy(PICTURE_KIND.BATTLERS, player.getBattlerID(useTemporaryGraphics));
-		this.battlerFrame = new Frame(250, { frames: Data.Systems.battlersFrames });
+		this.battlerFrame = new Frame(250, {
+			frames: Data.Pictures.get(PICTURE_KIND.BATTLERS, player.getBattlerID(useTemporaryGraphics)).getFrames(),
+		});
 
 		// Level up
 		this.graphicLevelUp = new Graphic.Text(Data.Languages.extras.levelUp.name());
@@ -199,7 +201,7 @@ class Player extends Base {
 
 	getCharacterWidth(): number {
 		const coef = Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE;
-		const battlerW = (this.battler.oW / Data.Systems.battlersFrames) * coef;
+		const battlerW = (this.battler.oW / this.battlerFrame.frames) * coef;
 		const nameLineW = this.displayNameLevel
 			? this.graphicName.textWidth
 				+ ScreenResolution.getScreenX(Constants.MEDIUM_SPACE)
@@ -271,9 +273,9 @@ class Player extends Base {
 	drawCharacter(x: number, y: number, w: number, h: number, yOffset = ScreenResolution.getScreenY(150)) {
 		// Battler
 		const coef = Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE;
-		const wBattler = this.battler.w / Data.Systems.battlersFrames;
+		const wBattler = this.battler.w / this.battlerFrame.frames;
 		const hBattler = this.battler.h / Data.Systems.battlersColumns;
-		const owBattler = this.battler.oW / Data.Systems.battlersFrames;
+		const owBattler = this.battler.oW / this.battlerFrame.frames;
 		const ohBattler = this.battler.oH / Data.Systems.battlersColumns;
 		this.battlerRect.setCoords(
 			x,
@@ -324,8 +326,8 @@ class Player extends Base {
 		const lineGap = ScreenResolution.getScreenY(Constants.MEDIUM_SPACE);
 		const yName = y + ScreenResolution.getScreenY(30);
 		const coef = Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE;
-		const wBattler = this.battler.w / Data.Systems.battlersFrames;
-		const owBattler = this.battler.oW / Data.Systems.battlersFrames;
+		const wBattler = this.battler.w / this.battlerFrame.frames;
+		const owBattler = this.battler.oW / this.battlerFrame.frames;
 		const ohBattler = this.battler.oH / Data.Systems.battlersColumns;
 
 		// Battler

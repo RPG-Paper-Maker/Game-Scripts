@@ -213,7 +213,7 @@ class BattleAnimation {
 		this.battle.currentTargetIndex = null;
 		// For ForceAnAction: skip the sprite attacking animation wait in substep 0
 		if (this.battle.forceAnAction && this.battle.user) {
-			this.battle.user.frameAttacking.value = Data.Systems.FRAMES - 1;
+			this.battle.user.frameAttacking.value = this.battle.user.frameAttacking.frames - 1;
 		}
 		if (this.battle.animationUser && this.battle.animationUser.model === null) {
 			this.battle.animationUser = null;

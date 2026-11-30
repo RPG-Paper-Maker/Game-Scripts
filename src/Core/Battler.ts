@@ -122,11 +122,13 @@ export class Battler {
 	 * */
 	initialize(): void {
 		this.active = true;
+		const frames = Data.Pictures.get(PICTURE_KIND.BATTLERS, this.player.getBattlerID()).getFrames();
 		this.frame = new Frame(Interpreter.evaluate(Data.Systems.battlersFrameDuration) as number, {
-			frames: Data.Systems.battlersFrames,
+			frames,
 		});
 		this.frameAttacking = new Frame(Interpreter.evaluate(Data.Systems.battlersFrameAttackingDuration) as number, {
 			loop: false,
+			frames,
 		});
 		this.frameArrow = new Frame(125);
 		this.defaultStep = BATTLER_STEP.NORMAL;
@@ -180,7 +182,7 @@ export class Battler {
 				},
 			});
 			const { width, height } = Manager.GL.getMaterialTextureSize(material);
-			this.width = width / Data.Systems.SQUARE_SIZE / Data.Systems.battlersFrames;
+			this.width = width / Data.Systems.SQUARE_SIZE / this.frame.frames;
 			this.height = height / Data.Systems.SQUARE_SIZE / Data.Systems.battlersColumns;
 			const sprite = Sprite.create(ELEMENT_MAP_KIND.SPRITES_FACE, new Rectangle(0, 0, this.width, this.height));
 			const geometry = sprite.createGeometry(this.width, this.height, false, this.initialPosition)[0];
@@ -311,7 +313,7 @@ export class Battler {
 	 *  Check if the battler is attacking and the frames is currently run.
 	 */
 	isAttacking(): boolean {
-		return this.isStepAttacking() && this.frameAttacking.value !== Data.Systems.FRAMES - 1;
+		return this.isStepAttacking() && this.frameAttacking.value !== this.frameAttacking.frames - 1;
 	}
 
 	/**

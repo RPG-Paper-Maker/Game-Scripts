@@ -90,7 +90,9 @@ class PlayerDescription extends Base {
 
 		// Battler
 		this.battler = Data.Pictures.getPictureCopy(PICTURE_KIND.BATTLERS, player.getBattlerID());
-		this.battlerFrame = new Frame(250, { frames: Data.Systems.battlersFrames });
+		this.battlerFrame = new Frame(250, {
+			frames: Data.Pictures.get(PICTURE_KIND.BATTLERS, player.getBattlerID()).getFrames(),
+		});
 	}
 
 	/**
@@ -210,9 +212,9 @@ class PlayerDescription extends Base {
 		const xCharacter = x + ScreenResolution.getScreenX(160);
 		let yName = y + ScreenResolution.getScreenY(30);
 		const coef = Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE;
-		const wBattler = this.battler.w / Data.Systems.battlersFrames;
+		const wBattler = this.battler.w / this.battlerFrame.frames;
 		const hBattler = this.battler.h / Data.Systems.battlersColumns;
-		const owBattler = this.battler.oW / Data.Systems.battlersFrames;
+		const owBattler = this.battler.oW / this.battlerFrame.frames;
 		const ohBattler = this.battler.oH / Data.Systems.battlersColumns;
 
 		// Battler

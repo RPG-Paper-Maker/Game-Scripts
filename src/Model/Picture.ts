@@ -26,6 +26,7 @@ export type PictureJSON = {
 	rcol?: boolean;
 	isStopAnimation?: boolean;
 	ica?: boolean;
+	fr?: number;
 	lim?: number[];
 };
 
@@ -62,6 +63,7 @@ class Picture extends Base {
 	public height: number;
 	public isStopAnimation: boolean;
 	public isClimbAnimation: boolean;
+	public frames: number;
 	public borderLeft: number;
 	public borderRight: number;
 	public limit: Rectangle | null;
@@ -166,6 +168,13 @@ class Picture extends Base {
 		}
 	}
 
+	getFrames(): number {
+		if (this.frames > 0) {
+			return this.frames;
+		}
+		return this.kind === PICTURE_KIND.BATTLERS ? Data.Systems.battlersFrames : Data.Systems.FRAMES;
+	}
+
 	/** Get number of rows (for characters). */
 	getRows(): number {
 		return this.kind === PICTURE_KIND.CHARACTERS
@@ -196,7 +205,8 @@ class Picture extends Base {
 		if (!this.jsonCollisions) {
 			return;
 		}
-		const w = this.width / Data.Systems.FRAMES;
+		const frames = this.getFrames();
+		const w = this.width / frames;
 		const h = this.height / this.getRows();
 		this.collisions = Array(this.width * this.height).fill(null);
 		for (const jsonTab of this.jsonCollisions) {
@@ -206,7 +216,7 @@ class Picture extends Base {
 			collision.read(jsonTab.v);
 			this.collisions[index] = collision;
 			if (this.collisionsRepeat) {
-				for (let j = 0; j < Data.Systems.FRAMES; j++) {
+				for (let j = 0; j < frames; j++) {
 					for (let k = 0; k < 4; k++) {
 						this.collisions[x + j * w + (y + k * h) * this.width] = collision;
 					}
@@ -301,12 +311,13 @@ class Picture extends Base {
 	 * @returns Array of collision rectangles per state (frames × 4 directions).
 	 */
 	getSquaresForStates(image: HTMLImageElement): Rectangle[][] {
-		const w = Math.floor(image.width / Data.Systems.SQUARE_SIZE / Data.Systems.FRAMES);
+		const frames = this.getFrames();
+		const w = Math.floor(image.width / Data.Systems.SQUARE_SIZE / frames);
 		const h = Math.floor(image.height / Data.Systems.SQUARE_SIZE / this.getRows());
-		const states = new Array<(Rectangle | null)[]>(Data.Systems.FRAMES * 4);
-		for (let i = 0; i < Data.Systems.FRAMES; i++) {
+		const states = new Array<(Rectangle | null)[]>(frames * 4);
+		for (let i = 0; i < frames; i++) {
 			for (let j = 0; j < 4; j++) {
-				states[i + j * Data.Systems.FRAMES] = this.getSquaresForTexture(new Rectangle(i * w, j * h, w, h));
+				states[i + j * frames] = this.getSquaresForTexture(new Rectangle(i * w, j * h, w, h));
 			}
 		}
 		return states;
@@ -400,6 +411,7 @@ class Picture extends Base {
 		this.collisionsRepeat = Utils.valueOrDefault(json.rcol, false);
 		this.isStopAnimation = Utils.valueOrDefault(json.isStopAnimation, false);
 		this.isClimbAnimation = Utils.valueOrDefault(json.ica, false);
+		this.frames = Utils.valueOrDefault(json.fr, 0);
 		this.limit = json.lim ? Rectangle.createFromArray(json.lim) : null;
 	}
 
