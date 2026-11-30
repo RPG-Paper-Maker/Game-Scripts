@@ -35,7 +35,7 @@ class DisplayAPicture extends Base {
 	public indexWidth: number;
 	public indexHeight: number;
 	public displayKind: DISPLAY_PICTURE_KIND;
-	public text: string;
+	public text: Model.Localization;
 	public textWidth: number;
 	public offsetX: Model.DynamicValue;
 	public offsetY: Model.DynamicValue;
@@ -62,7 +62,7 @@ class DisplayAPicture extends Base {
 		this.indexWidth = command[iterator.i++] ?? 1;
 		this.indexHeight = command[iterator.i++] ?? 1;
 		this.displayKind = command[iterator.i++] ?? DISPLAY_PICTURE_KIND.PICTURE;
-		const texts = new Map<number, string>();
+		this.text = new Model.Localization();
 		this.textWidth = 1280;
 		this.offsetX = Model.DynamicValue.createNumberDouble(0);
 		this.offsetY = Model.DynamicValue.createNumberDouble(0);
@@ -77,10 +77,9 @@ class DisplayAPicture extends Base {
 			if (languageID === -1) {
 				this.textWidth = value || 1280;
 			} else if (languageID !== -2) {
-				texts.set(languageID, value);
+				this.text.names.set(languageID, value);
 			}
 		}
-		this.text = texts.get(Data.Languages.getMainLanguageID()) ?? [...texts.values()][0] ?? '';
 	}
 
 	/**
@@ -230,7 +229,8 @@ class DisplayAPicture extends Base {
 	private createTextPicture(): Picture2D {
 		const canvas = document.createElement('canvas');
 		const context = canvas.getContext('2d')!;
-		const text = this.text.replace(/\[[^\]]+\]/g, '');
+		const message = this.text.name() || ([...this.text.names.values()][0] ?? '');
+		const text = message.replace(/\[[^\]]+\]/g, '');
 		context.font = '24px sans-serif';
 		canvas.width = Math.max(1, Math.ceil(context.measureText(text).width));
 		canvas.height = 30;
@@ -243,7 +243,7 @@ class DisplayAPicture extends Base {
 		picture.loaded = true;
 		picture.empty = false;
 		const textPicture = picture as Picture2D & { textMessage?: Graphic.Message; textWidth?: number };
-		textPicture.textMessage = new Graphic.Message(this.text, -1, 0, 0);
+		textPicture.textMessage = new Graphic.Message(message, -1, 0, 0);
 		textPicture.textMessage.update();
 		textPicture.textWidth = this.textWidth;
 		return picture;

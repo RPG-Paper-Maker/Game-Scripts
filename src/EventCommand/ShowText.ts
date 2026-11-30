@@ -30,6 +30,7 @@ class ShowText extends Base {
 	public facesetIndexX: number;
 	public facesetIndexY: number;
 	public message: string;
+	public localization: Model.Localization;
 	public windowMain: WindowBox;
 	public windowInterlocutor: WindowBox;
 
@@ -43,11 +44,11 @@ class ShowText extends Base {
 		this.facesetID = command[iterator.i++];
 		this.facesetIndexX = command[iterator.i++];
 		this.facesetIndexY = command[iterator.i++];
-		const lang = new Model.Localization();
+		this.localization = new Model.Localization();
 		while (iterator.i < command.length) {
-			lang.getCommand(command, iterator);
+			this.localization.getCommand(command, iterator);
 		}
-		this.message = lang.name();
+		this.message = this.localization.name();
 		this.windowMain = new WindowBox(0, 0, 0, 0, {
 			content: new Graphic.Message(this.message, this.facesetID, this.facesetIndexX, this.facesetIndexY),
 			padding: [...WindowBox.HUGE_PADDING_BOX],
@@ -90,6 +91,7 @@ class ShowText extends Base {
 	 *  @returns {Record<string, any>} The current state
 	 */
 	initialize(): Record<string, any> {
+		this.updateLanguage();
 		this.windowMain.setX(Utils.valueOrDefault(Data.Systems.dbOptions.v_x, 0));
 		this.windowMain.setY(Utils.valueOrDefault(Data.Systems.dbOptions.v_y, 0));
 		this.windowMain.setW(Utils.valueOrDefault(Data.Systems.dbOptions.v_w, 0));
@@ -117,6 +119,19 @@ class ShowText extends Base {
 			typewriterTick: 0,
 			typewriterSoundTick: ShowText.TYPEWRITER_SOUND_MIN_INTERVAL,
 		};
+	}
+
+	/**
+	 *  Update the message text according to the current game language.
+	 */
+	updateLanguage() {
+		const text = this.localization.name();
+		if (text !== this.message) {
+			this.message = text;
+			const message = <Graphic.Message>this.windowMain.content;
+			message.message = text;
+			message.setMessage(text);
+		}
 	}
 
 	/**

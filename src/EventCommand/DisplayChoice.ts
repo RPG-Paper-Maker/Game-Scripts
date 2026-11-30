@@ -26,6 +26,7 @@ class DisplayChoice extends Base {
 	public isStockChoiceIndex: boolean;
 	public stockChoiceIndexVariable: Model.DynamicValue;
 	public choices: string[];
+	public localizations: Model.Localization[];
 	public windowChoices: WindowChoices;
 	public showText: ShowText;
 	public graphics: Graphic.Message[];
@@ -46,33 +47,33 @@ class DisplayChoice extends Base {
 		if (this.isStockChoiceIndex) {
 			this.stockChoiceIndexVariable = Model.DynamicValue.createValueCommand(command, iterator);
 		}
-		this.choices = [];
-		let l = command.length;
+		this.localizations = [];
+		const l = command.length;
 		let lang: Model.Localization = null;
-		let next: string;
 		while (iterator.i < l) {
-			next = command[iterator.i];
-			if (next === '-') {
+			if (command[iterator.i] === '-') {
 				iterator.i++;
-				if (lang !== null) {
-					this.choices.push(lang.name());
-				}
 				lang = new Model.Localization();
+				this.localizations.push(lang);
 			} else {
 				lang.getCommand(command, iterator);
 			}
 		}
-		if (lang !== null) {
-			this.choices.push(lang.name());
-		}
+		this.choices = [];
+		this.graphics = [];
+		this.updateLanguage();
+	}
 
-		// Determine slots width
-		l = this.choices.length;
-		this.graphics = new Array(l);
-		let graphic: Graphic.Message;
-		for (let i = 0; i < l; i++) {
-			graphic = new Graphic.Message(`[c]${this.choices[i]}[/c]`, -1, 0, 0);
-			this.graphics[i] = graphic;
+	/**
+	 *  Update the choices texts according to the current game language.
+	 */
+	updateLanguage() {
+		for (let i = 0; i < this.localizations.length; i++) {
+			const text = this.localizations[i].name();
+			if (this.choices[i] !== text) {
+				this.choices[i] = text;
+				this.graphics[i] = new Graphic.Message(`[c]${text}[/c]`, -1, 0, 0);
+			}
 		}
 	}
 
@@ -115,6 +116,7 @@ class DisplayChoice extends Base {
 	 *  @returns {Record<string, any>} The current state
 	 */
 	initialize(): Record<string, any> {
+		this.updateLanguage();
 		this.maxWidth = WindowBox.MEDIUM_SLOT_WIDTH;
 		for (const graphic of this.graphics) {
 			graphic.update();
