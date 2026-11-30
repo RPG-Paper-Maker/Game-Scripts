@@ -38,6 +38,7 @@ class PlayAVideo extends Base {
 	public skipKeyID: Model.DynamicValue;
 	public isMaintained: boolean = false;
 	public maintainDuration: Model.DynamicValue;
+	public index: Model.DynamicValue | null = null;
 
 	constructor(command: MapObjectCommandType[]) {
 		super();
@@ -62,6 +63,9 @@ class PlayAVideo extends Base {
 						this.maintainDuration = Model.DynamicValue.createValueCommand(command, iterator);
 					}
 				}
+			}
+			if (iterator.i < command.length) {
+				this.index = Model.DynamicValue.createValueCommand(command, iterator);
 			}
 		}
 		this.parallel = !this.isWaitEnd;
@@ -101,6 +105,10 @@ class PlayAVideo extends Base {
 								Manager.Videos.stop();
 								currentState.finished = true;
 							},
+							false,
+							0,
+							0,
+							this.index === null ? 0 : (this.index.getValue() as number),
 						);
 						break;
 					case 1:

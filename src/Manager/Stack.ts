@@ -313,20 +313,16 @@ class Stack {
 				this.loadingDelay = 0;
 				this.clearHUD();
 				if (!this.isEmpty()) {
-					// Display < 0 index image command (drawn below the video player)
-					let i: number, l: number, v: [number, Picture2D];
-					for (i = 0, l = this.displayedPictures.length; i < l; i++) {
-						v = this.displayedPictures[i];
-						if (v[0] >= 0) {
-							break;
-						}
-						this.drawDisplayedPicture(v[1], Platform.ctxBelow);
+					const videoIndex = Manager.Videos.index;
+					let i = 0;
+					const l = this.displayedPictures.length;
+					for (; i < l && this.displayedPictures[i][0] < videoIndex; i++) {
+						this.drawDisplayedPicture(this.displayedPictures[i][1], Platform.ctxBelow);
 					}
-
-					// Draw System HUD
+					for (; i < l && this.displayedPictures[i][0] < 0; i++) {
+						this.drawDisplayedPicture(this.displayedPictures[i][1], Platform.ctx);
+					}
 					this.top.drawHUD();
-
-					// Display >= 0 index image command
 					for (; i < l; i++) {
 						this.drawDisplayedPicture(this.displayedPictures[i][1], Platform.ctx);
 					}

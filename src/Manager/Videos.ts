@@ -10,6 +10,7 @@
 */
 
 import { Platform } from '../Common';
+import { Manager } from '../index';
 
 /** @class
  *  The manager for songs.
@@ -19,6 +20,7 @@ class Videos {
 	public static currentEndedHandler: EventListener;
 	public static customLoopHandler: EventListener | null = null;
 	public static paused: boolean = false;
+	public static index: number = 0;
 
 	constructor() {
 		throw new Error('This is a static class');
@@ -31,6 +33,7 @@ class Videos {
 	 *  @param {boolean} loop
 	 *  @param {number} loopMs - millisecond position to seek to on loop (0 = beginning)
 	 *  @param {number} startMs - millisecond position to start at (0 = beginning)
+	 *  @param {number} index - pictures with a lower index are displayed below the video
 	 */
 	static async play(
 		src: string,
@@ -38,7 +41,12 @@ class Videos {
 		loop: boolean = false,
 		loopMs: number = 0,
 		startMs: number = 0,
+		index: number = 0,
 	): Promise<boolean> {
+		if (this.index !== index) {
+			this.index = index;
+			Manager.Stack.requestPaintHUD = true;
+		}
 		const revealAfterInitialSeek = !this.paused && startMs > 0;
 		if (!revealAfterInitialSeek) {
 			Platform.canvasVideos.classList.remove('hidden');
@@ -135,6 +143,10 @@ class Videos {
 		Platform.canvasVideos.loop = false;
 		this.removeEndedEventListener();
 		this.removeCustomLoopEventListener();
+		if (this.index !== 0) {
+			this.index = 0;
+			Manager.Stack.requestPaintHUD = true;
+		}
 	}
 
 	/**
