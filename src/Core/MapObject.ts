@@ -1452,6 +1452,10 @@ class MapObject {
 	 *  @param {Vector3} position - Position to update
 	 */
 	updateBB(position: THREE.Vector3) {
+		if (this.boundingBoxSettings === null) {
+			this.removeBBFromScene();
+			return;
+		}
 		if (
 			this.currentStateInstance.graphicKind !== ELEMENT_MAP_KIND.OBJECT_3D &&
 			this.currentStateInstance.graphicID !== 0
