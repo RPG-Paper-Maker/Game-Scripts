@@ -100,6 +100,7 @@ class MapObject {
 	public previousMoveCommand: EventCommand.MoveObject;
 	public yMountain: number;
 	public speed: Model.DynamicValue;
+	public animationSpeed: Model.DynamicValue;
 	public frequency: Model.DynamicValue;
 	public properties: any[];
 	public states: number[];
@@ -607,6 +608,7 @@ class MapObject {
 				state.indexX = Utils.valueOrDefault(stateValue.gix, stateSystem.indexX);
 				state.indexY = Utils.valueOrDefault(stateValue.giy, stateSystem.indexY);
 				state.speedID = Utils.valueOrDefault(stateValue.sid, stateSystem.speedID);
+				state.animationSpeedID = Utils.valueOrDefault(stateValue.asid, stateSystem.animationSpeedID);
 				state.frequencyID = Utils.valueOrDefault(stateValue.fid, stateSystem.frequencyID);
 				state.moveAnimation = Utils.valueOrDefault(stateValue.ma, stateSystem.moveAnimation);
 				state.stopAnimation = Utils.valueOrDefault(stateValue.sa, stateSystem.stopAnimation);
@@ -902,6 +904,7 @@ class MapObject {
 		this.currentScale.set(1, 1, 1);
 		if (this.currentState !== null && !this.isNone() && (texture || isGltfNoTexture)) {
 			this.speed = Data.Systems.getSpeed(this.currentStateInstance.speedID);
+			this.animationSpeed = this.getAnimationSpeed();
 			this.frequency = Data.Systems.getFrequency(this.currentStateInstance.frequencyID);
 			this.frame.frames = this.getFrames();
 			this.frame.value =
@@ -1215,6 +1218,7 @@ class MapObject {
 				this.currentState === null
 					? Model.DynamicValue.createNumberDouble(1)
 					: Data.Systems.getSpeed(this.currentStateInstance.speedID);
+			this.animationSpeed = this.currentState === null ? this.speed : this.getAnimationSpeed();
 			this.frequency =
 				this.currentState === null
 					? Model.DynamicValue.createNumberDouble(0)
@@ -1975,6 +1979,15 @@ class MapObject {
 	}
 
 	/**
+	 *  Get the animation speed of the current state (same as move speed if not set).
+	 *  @returns {Model.DynamicValue}
+	 */
+	getAnimationSpeed(): Model.DynamicValue {
+		const id = this.currentStateInstance.animationSpeedID;
+		return id === undefined || id === -1 ? this.speed : Data.Systems.getSpeed(id);
+	}
+
+	/**
 	 *  Update according to camera angle.
 	 *  @param {number} angle - The camera angle
 	 */
@@ -1995,7 +2008,8 @@ class MapObject {
 				// If moving, update frame
 				if (this.currentStateInstance.moveAnimation) {
 					frame = this.frame.update(
-						(Data.Systems.mapFrameDuration.getValue() as number) / (this.speed.getValue() as number),
+						(Data.Systems.mapFrameDuration.getValue() as number) /
+							(this.animationSpeed.getValue() as number),
 					);
 				}
 
@@ -2012,7 +2026,8 @@ class MapObject {
 			} else {
 				if (this.currentStateInstance.stopAnimation && !this.isClimbing) {
 					frame = this.frame.update(
-						(Data.Systems.mapFrameDuration.getValue() as number) / (this.speed.getValue() as number),
+						(Data.Systems.mapFrameDuration.getValue() as number) /
+							(this.animationSpeed.getValue() as number),
 					);
 				} else {
 					frame = this.frame.value !== this.currentStateInstance.indexX;

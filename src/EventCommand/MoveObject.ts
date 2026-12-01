@@ -237,6 +237,7 @@ class MoveObject extends Base {
 				}
 			} else if (
 				this.kind === COMMAND_MOVE_KIND.CHANGE_SPEED ||
+				this.kind === COMMAND_MOVE_KIND.CHANGE_ANIMATION_SPEED ||
 				this.kind === COMMAND_MOVE_KIND.CHANGE_FREQUENCY
 			) {
 				const permanent = Utils.numberToBool(command[iterator.i++]);
@@ -247,6 +248,8 @@ class MoveObject extends Base {
 				});
 				if (this.kind === COMMAND_MOVE_KIND.CHANGE_SPEED) {
 					this.moves.push(this.changeSpeed);
+				} else if (this.kind === COMMAND_MOVE_KIND.CHANGE_ANIMATION_SPEED) {
+					this.moves.push(this.changeAnimationSpeed);
 				} else {
 					this.moves.push(this.changeFrequency);
 				}
@@ -1227,6 +1230,32 @@ class MoveObject extends Base {
 			object.currentStateInstance.indexX = object.frame.value;
 			object.currentStateInstance.indexY = object.orientationEye;
 			object.changeState();
+		}
+		return ORIENTATION.NONE;
+	}
+
+	/**
+	 *  Function to change animation speed.
+	 *  @param {Record<string, any>} - currentState The current state of the event
+	 *  @param {MapObject} object - The object to move
+	 *  @param {Record<string, any>} - parameters The parameters
+	 *  @returns {Orientation}
+	 */
+	changeAnimationSpeed(
+		currentState: Record<string, any>,
+		object: MapObject,
+		parameters: Record<string, any>,
+	): ORIENTATION | boolean {
+		if (object) {
+			object.currentStateInstance.animationSpeedID = parameters.value.getValue() as number;
+			if (parameters.permanent) {
+				const options = this.getPermanentOptions(object);
+				if (options === null) {
+					return;
+				}
+				options.asid = object.currentStateInstance.animationSpeedID;
+			}
+			object.animationSpeed = object.getAnimationSpeed();
 		}
 		return ORIENTATION.NONE;
 	}

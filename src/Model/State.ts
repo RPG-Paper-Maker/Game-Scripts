@@ -30,6 +30,7 @@ export type StateJSON = {
 	omk?: OBJECT_MOVING_KIND;
 	ecr?: ReactionCommandJSON;
 	s?: number;
+	asp?: number;
 	f?: number;
 	move: boolean;
 	stop: boolean;
@@ -58,7 +59,7 @@ export type StateJSON = {
  */
 export const STATE_GROUP_KEYS: Record<string, (keyof StateJSON)[]> = {
 	graphics: ['gk', 'gid', 'x', 'y', 'rt'],
-	moving: ['omk', 'ecr', 's', 'f'],
+	moving: ['omk', 'ecr', 's', 'asp', 'f'],
 	options: ['move', 'stop', 'climb', 'dir', 'through', 'cam', 'pix', 'pos'],
 	transform: ['layer', 'cx', 'cz', 'ax', 'ay', 'az', 'sx', 'sy', 'sz', 'o'],
 	lights: ['l'],
@@ -181,6 +182,7 @@ export type StateInstance = {
 	indexX: number;
 	indexY: number;
 	speedID: number;
+	animationSpeedID: number;
 	frequencyID: number;
 	moveAnimation: boolean;
 	stopAnimation: boolean;
@@ -216,6 +218,7 @@ export class State extends Base {
 	public objectMovingKind: OBJECT_MOVING_KIND;
 	public route: Reaction;
 	public speedID: number;
+	public animationSpeedID: number;
 	public frequencyID: number;
 	public moveAnimation: boolean;
 	public stopAnimation: boolean;
@@ -254,6 +257,7 @@ export class State extends Base {
 			indexX: this.indexX,
 			indexY: this.indexY,
 			speedID: this.speedID,
+			animationSpeedID: this.animationSpeedID,
 			frequencyID: this.frequencyID,
 			moveAnimation: this.moveAnimation,
 			stopAnimation: this.stopAnimation,
@@ -321,6 +325,7 @@ export class State extends Base {
 			],
 		});
 		this.speedID = Utils.valueOrDefault(json.s, 1);
+		this.animationSpeedID = Utils.valueOrDefault(json.asp, -1);
 		this.frequencyID = Utils.valueOrDefault(json.f, 1);
 		this.moveAnimation = json.move;
 		this.stopAnimation = json.stop;
