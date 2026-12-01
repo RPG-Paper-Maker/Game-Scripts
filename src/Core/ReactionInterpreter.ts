@@ -44,6 +44,7 @@ class ReactionInterpreter {
 	public isInMainMenu: boolean;
 	public originMapID: number;
 	public stopRequested: boolean = false;
+	public pendingInitialize: boolean = false;
 
 	constructor(
 		sender: MapObject,
@@ -117,6 +118,11 @@ class ReactionInterpreter {
 			return;
 		}
 		ReactionInterpreter.currentReaction = this;
+		if (this.pendingInitialize) {
+			this.pendingInitialize = false;
+			this.updateObjectParameters();
+			this.currentCommandState = this.currentCommand.data.initialize();
+		}
 		let directNode = true;
 		let interpreter: ReactionInterpreter, newCommand: Node;
 		while (directNode) {
@@ -142,11 +148,15 @@ class ReactionInterpreter {
 			if (newCommand !== this.currentCommand) {
 				Manager.Stack.requestPaintHUD = true;
 				this.currentCommand = newCommand;
-				if (this.currentCommand !== null) {
+				if (this.currentCommand === null) {
+					directNode = false;
+				} else if (Scene.Map.current.loading) {
+					this.currentCommandState = null;
+					this.pendingInitialize = true;
+					directNode = false;
+				} else {
 					this.currentCommandState = this.currentCommand.data.initialize();
 					directNode = true;
-				} else {
-					directNode = false;
 				}
 			} else {
 				directNode = false;
@@ -303,7 +313,7 @@ class ReactionInterpreter {
 	 *  @param {number} key - The key ID pressed
 	 */
 	onKeyPressed(key: string) {
-		if (!this.isFinished() && !Scene.Map.current.loading && this.canExecute()) {
+		if (!this.isFinished() && !Scene.Map.current.loading && !this.pendingInitialize && this.canExecute()) {
 			this.currentCommand.data.onKeyPressed(this.currentCommandState, key);
 		}
 	}
@@ -313,7 +323,7 @@ class ReactionInterpreter {
 	 *  @param {number} key - The key ID released
 	 */
 	onKeyReleased(key: string) {
-		if (!this.isFinished() && !Scene.Map.current.loading && this.canExecute()) {
+		if (!this.isFinished() && !Scene.Map.current.loading && !this.pendingInitialize && this.canExecute()) {
 			this.currentCommand.data.onKeyReleased(this.currentCommandState, key);
 		}
 	}
@@ -324,7 +334,7 @@ class ReactionInterpreter {
 	 *  @returns {boolean} false if the other keys are blocked after it
 	 */
 	onKeyPressedRepeat(key: string): boolean {
-		if (!this.isFinished() && !Scene.Map.current.loading && this.canExecute()) {
+		if (!this.isFinished() && !Scene.Map.current.loading && !this.pendingInitialize && this.canExecute()) {
 			return this.currentCommand.data.onKeyPressedRepeat(this.currentCommandState, key);
 		}
 		return true;
@@ -337,7 +347,7 @@ class ReactionInterpreter {
 	 *  @returns {boolean} false if the other keys are blocked after it
 	 */
 	onKeyPressedAndRepeat(key: string): boolean {
-		if (!this.isFinished() && !Scene.Map.current.loading && this.canExecute()) {
+		if (!this.isFinished() && !Scene.Map.current.loading && !this.pendingInitialize && this.canExecute()) {
 			return this.currentCommand.data.onKeyPressedAndRepeat(this.currentCommandState, key);
 		}
 		return true;
@@ -349,7 +359,7 @@ class ReactionInterpreter {
 	 *  @param {number} y - The y mouse position on screen
 	 */
 	onMouseDown(x: number, y: number) {
-		if (!this.isFinished() && !Scene.Map.current.loading && this.canExecute()) {
+		if (!this.isFinished() && !Scene.Map.current.loading && !this.pendingInitialize && this.canExecute()) {
 			return this.currentCommand.data.onMouseDown(this.currentCommandState, x, y);
 		}
 	}
@@ -360,7 +370,7 @@ class ReactionInterpreter {
 	 *  @param {number} y - The y mouse position on screen
 	 */
 	onMouseMove(x: number, y: number) {
-		if (!this.isFinished() && !Scene.Map.current.loading && this.canExecute()) {
+		if (!this.isFinished() && !Scene.Map.current.loading && !this.pendingInitialize && this.canExecute()) {
 			return this.currentCommand.data.onMouseMove(this.currentCommandState, x, y);
 		}
 	}
@@ -371,7 +381,7 @@ class ReactionInterpreter {
 	 *  @param {number} y - The y mouse position on screen
 	 */
 	onMouseUp(x: number, y: number) {
-		if (!this.isFinished() && !Scene.Map.current.loading && this.canExecute()) {
+		if (!this.isFinished() && !Scene.Map.current.loading && !this.pendingInitialize && this.canExecute()) {
 			return this.currentCommand.data.onMouseUp(this.currentCommandState, x, y);
 		}
 	}
@@ -380,7 +390,7 @@ class ReactionInterpreter {
 	 *  Draw HUD for the current command
 	 */
 	drawHUD() {
-		if (this.currentCommand && this.currentCommand.data) {
+		if (this.currentCommand && this.currentCommand.data && !this.pendingInitialize) {
 			this.currentCommand.data.drawHUD(this.currentCommandState);
 		}
 	}
