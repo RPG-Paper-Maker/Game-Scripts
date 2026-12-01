@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { ALIGN, ORIENTATION_WINDOW } from '../Common';
+import { ALIGN, ORIENTATION_WINDOW, ScreenResolution } from '../Common';
 import { Rectangle, WindowBox, WindowChoices } from '../Core';
 import { Data, Graphic, Manager, Scene } from '../index';
 import { MenuBase } from './MenuBase';
@@ -88,12 +88,24 @@ class MenuDescriptionState extends MenuBase {
 	 * @memberof MenuDescriptionState
 	 */
 	createWindowTabs() {
-		const rect = new Rectangle(100, 90, 220, WindowBox.SMALL_SLOT_HEIGHT);
-		const options = { orientation: ORIENTATION_WINDOW.HORIZONTAL, nbItemsMax: 4 };
-		const listHeroes = [];
+		const rect = new Rectangle(100, 90, ScreenResolution.SCREEN_X - 200, WindowBox.SMALL_SLOT_HEIGHT);
+		const listHeroes: Graphic.PlayerDescription[] = [];
 		for (let i = 0; i < this.party().length; i++) {
 			listHeroes[i] = new Graphic.PlayerDescription(this.party()[i]);
 		}
+		const MAX_TAB_WIDTH = 300;
+		const choiceWidths = listHeroes.map((hero) => {
+			hero.graphicNameCenter.ellipsis = true;
+			return Math.min(
+				MAX_TAB_WIDTH,
+				Math.max(100, ScreenResolution.getScreenXReverse(hero.graphicNameCenter.textWidth) + 36),
+			);
+		});
+		const options = {
+			orientation: ORIENTATION_WINDOW.HORIZONTAL,
+			padding: [0, 0, 0, 0],
+			choiceWidths: choiceWidths,
+		};
 		this.windowChoicesTabs = new WindowChoices(rect.x, rect.y, rect.width, rect.height, listHeroes, options);
 	}
 
@@ -151,7 +163,9 @@ class MenuDescriptionState extends MenuBase {
 	 */
 	update() {
 		super.update();
-		this.windowChoicesTabs.update();
+		if (this.windowChoicesTabs.update()) {
+			this.synchronize();
+		}
 		(<Graphic.PlayerDescription>this.windowInformation.content).updateBattler();
 	}
 

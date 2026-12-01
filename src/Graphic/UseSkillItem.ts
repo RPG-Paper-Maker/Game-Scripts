@@ -19,10 +19,14 @@ import { Base } from './Base';
  *  @extends Graphic.Base
  */
 class UseSkillItem extends Base {
+	public static MAX_VISIBLE_CHARACTERS = 5;
+	public static CHARACTER_GAP = 8;
+
 	public skillItem: Model.CommonSkillItem;
 	public graphicCharacters: Graphic.Player[];
 	public all: boolean;
 	public indexArrow: number;
+	public offset: number = 0;
 	public hideArrow: boolean;
 
 	constructor({ hideArrow = false }: { hideArrow?: boolean } = {}) {
@@ -108,16 +112,48 @@ class UseSkillItem extends Base {
 	 *  @param {number} index - The corresponding index
 	 */
 	moveArrow(index: number) {
-		if (!this.all) {
+		if (this.all) {
+			const offset = Math.max(
+				0,
+				Math.min(this.offset + index, this.graphicCharacters.length - UseSkillItem.MAX_VISIBLE_CHARACTERS),
+			);
+			if (offset !== this.offset) {
+				this.offset = offset;
+				Manager.Stack.requestPaintHUD = true;
+				Data.Systems.soundCursor.playSound();
+			}
+		} else {
 			let target: Player;
 			do {
 				this.indexArrow = Mathf.mod(this.indexArrow + index, this.graphicCharacters.length);
 				target = this.graphicCharacters[this.indexArrow].player;
 			} while (!this.isTargetPossible(target));
+			this.updateOffset();
 			Scene.Map.current.targets = [new Battler(target)];
 			Manager.Stack.requestPaintHUD = true;
 			Data.Systems.soundCursor.playSound();
 		}
+	}
+
+	/**
+	 *  Scroll the visible characters so that the arrow stays visible.
+	 */
+	updateOffset() {
+		const max = UseSkillItem.MAX_VISIBLE_CHARACTERS;
+		if (this.indexArrow < this.offset) {
+			this.offset = this.indexArrow;
+		} else if (this.indexArrow >= this.offset + max) {
+			this.offset = this.indexArrow - max + 1;
+		}
+		this.offset = Math.max(0, Math.min(this.offset, this.graphicCharacters.length - max));
+	}
+
+	/**
+	 *  Get the index after the last visible character.
+	 *  @returns {number}
+	 */
+	getVisibleEnd(): number {
+		return Math.min(this.graphicCharacters.length, this.offset + UseSkillItem.MAX_VISIBLE_CHARACTERS);
 	}
 
 	/**
@@ -143,6 +179,7 @@ class UseSkillItem extends Base {
 	updateGraphicCharactersEquip(equip: Item) {
 		this.graphicCharacters = [];
 		this.indexArrow = 0;
+		this.offset = 0;
 		let graphicPlayer: Graphic.Player, isPossible: boolean;
 		for (const player of Game.current.teamHeroes) {
 			isPossible = true;
@@ -150,7 +187,7 @@ class UseSkillItem extends Base {
 				isPossible = player.canEquipWeaponArmor(equip);
 			}
 			if (isPossible) {
-				graphicPlayer = new Graphic.Player(player);
+				graphicPlayer = new Graphic.Player(player, { useHeroesStatistics: true });
 				graphicPlayer.initializeCharacter(true);
 				this.graphicCharacters.push(graphicPlayer);
 			}
@@ -201,7 +238,7 @@ class UseSkillItem extends Base {
 		if (!this.all) {
 			let changed = false;
 			let i: number, l: number;
-			for (i = 0, l = this.graphicCharacters.length; i < l; i++) {
+			for (i = this.offset, l = this.getVisibleEnd(); i < l; i++) {
 				if (this.graphicCharacters[i].battlerRect.isInside(x, y)) {
 					changed = true;
 					break;
@@ -226,12 +263,42 @@ class UseSkillItem extends Base {
 	 *  @param {number} y - The y position
 	 *  @param {number} h - The h size
 	 */
-	drawArrowAtIndex(index: number, x: number, y: number, h: number) {
+	drawArrowAtIndex(index: number, x: number, y: number, w: number, h: number) {
 		Data.Systems.getCurrentWindowSkin().drawArrowTarget(
 			this.graphicCharacters[index].battlerFrame.value,
-			x + ScreenResolution.getScreenMinXY(64 + index * 170),
+			Math.round(this.getSlotX(index, x, w) + this.getSlotWidth(w) / 2),
 			y + h - ScreenResolution.getScreenMinXY(30),
 		);
+	}
+
+	/**
+	 *  Get the space kept on each side for the scroll arrows.
+	 *  @returns {number}
+	 */
+	getArrowSpace(): number {
+		return ScreenResolution.getScreenX(Data.Systems.getCurrentWindowSkin().arrowUpDown.height / 2 + 5);
+	}
+
+	/**
+	 *  Get the width of a character slot.
+	 *  @param {number} w - The width of the content
+	 *  @returns {number}
+	 */
+	getSlotWidth(w: number): number {
+		return (w - 2 * this.getArrowSpace()) / UseSkillItem.MAX_VISIBLE_CHARACTERS;
+	}
+
+	/**
+	 *  Get the x position of a character slot.
+	 *  @param {number} index - The character index
+	 *  @param {number} x - The x position of the content
+	 *  @param {number} w - The width of the content
+	 *  @returns {number}
+	 */
+	getSlotX(index: number, x: number, w: number): number {
+		const slotWidth = this.getSlotWidth(w);
+		const empty = UseSkillItem.MAX_VISIBLE_CHARACTERS - (this.getVisibleEnd() - this.offset);
+		return x + this.getArrowSpace() + ((empty * slotWidth) / 2) + (index - this.offset) * slotWidth;
 	}
 
 	/**
@@ -253,23 +320,36 @@ class UseSkillItem extends Base {
 	 *  @param {number} h - The height dimention to draw graphic
 	 */
 	draw(x: number, y: number, w: number, h: number) {
-		let i: number, l: number;
-		for (i = 0, l = this.graphicCharacters.length; i < l; i++) {
+		let i: number;
+		const l = this.getVisibleEnd();
+		const gap = ScreenResolution.getScreenX(UseSkillItem.CHARACTER_GAP);
+		const slotWidth = this.getSlotWidth(w);
+		for (i = this.offset; i < l; i++) {
 			this.graphicCharacters[i].drawCharacter(
-				x + ScreenResolution.getScreenX(10) + ScreenResolution.getScreenMinXY(i * 170),
+				Math.round(this.getSlotX(i, x, w) + gap),
 				y - ScreenResolution.getScreenMinXY(48),
 				w,
 				h,
+				undefined,
+				Math.round(slotWidth - 2 * gap),
 			);
 		}
 		if (!this.hideArrow) {
 			if (this.all) {
-				for (i = 0; i < l; i++) {
-					this.drawArrowAtIndex(i, x, y, h);
+				for (i = this.offset; i < l; i++) {
+					this.drawArrowAtIndex(i, x, y, w, h);
 				}
 			} else {
-				this.drawArrowAtIndex(this.indexArrow, x, y, h);
+				this.drawArrowAtIndex(this.indexArrow, x, y, w, h);
 			}
+		}
+		const ws = Data.Systems.getCurrentWindowSkin();
+		const arrowY = ScreenResolution.getScreenYReverse(y + h / 2) - ws.arrowUpDown.width / 2;
+		if (this.offset > 0) {
+			ws.drawArrowLeft(ScreenResolution.getScreenXReverse(x), arrowY);
+		}
+		if (l < this.graphicCharacters.length) {
+			ws.drawArrowRight(ScreenResolution.getScreenXReverse(x + w) - ws.arrowUpDown.height / 2, arrowY);
 		}
 	}
 }

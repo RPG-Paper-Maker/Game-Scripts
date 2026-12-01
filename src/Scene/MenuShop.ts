@@ -635,7 +635,9 @@ class MenuShop extends MenuBase {
 		this.windowBoxUseItem.content.update();
 		this.windowChoicesBuySell.update();
 		this.windowChoicesConfirmEquip.update();
-		this.windowChoicesItemsKind.update();
+		if (this.windowChoicesItemsKind.update()) {
+			this.updateItemsList();
+		}
 		this.windowChoicesList.update();
 		this.spinBox.update();
 	}

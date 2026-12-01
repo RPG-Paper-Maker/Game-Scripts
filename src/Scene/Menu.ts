@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { ALIGN, ScreenResolution } from '../Common';
+import { ALIGN, Inputs, ScreenResolution } from '../Common';
 import { ChoicesOptions, Rectangle, WindowBox, WindowChoices } from '../Core';
 import { Data, Graphic, Manager, Model, Scene } from '../index';
 import { MenuBase } from './MenuBase';
@@ -27,6 +27,7 @@ interface StructPositionChoice {
  */
 class Menu extends MenuBase {
 	public selectedOrder: number;
+	public isOrdering: boolean = false;
 	public windowChoicesCommands: WindowChoices;
 	public windowChoicesTeam: WindowChoices;
 	public windowTimeCurrencies: WindowBox;
@@ -166,7 +167,117 @@ class Menu extends MenuBase {
 	 */
 	onTeamUnselect() {
 		Data.Systems.soundCancel.playSound();
+		this.unfocusTeam();
+	}
+
+	/**
+	 * Move the cursor to the team window.
+	 *
+	 * @param {boolean} ordering - Indicate if selecting heroes to swap them
+	 * @memberof Menu
+	 */
+	focusTeam(ordering: boolean) {
+		this.isOrdering = ordering;
+		this.windowChoicesTeam.select(this.windowChoicesTeam.getFirstVisibleIndex());
+		if (!ordering) {
+			this.setCommandSelected(false);
+		}
+	}
+
+	/**
+	 * Move the cursor back to the commands window.
+	 *
+	 * @memberof Menu
+	 */
+	unfocusTeam() {
+		if (this.selectedOrder !== -1) {
+			this.windowChoicesTeam.listWindows[this.selectedOrder].selected = false;
+			this.selectedOrder = -1;
+		}
+		this.isOrdering = false;
 		this.windowChoicesTeam.unselect();
+		this.setCommandSelected(true);
+	}
+
+	/**
+	 * Keep the first hero selected for a swap highlighted.
+	 *
+	 * @memberof Menu
+	 */
+	keepOrderSelected() {
+		if (this.selectedOrder !== -1) {
+			this.windowChoicesTeam.listWindows[this.selectedOrder].selected = true;
+		}
+	}
+
+	/**
+	 * Show or hide the current command selection.
+	 *
+	 * @param {boolean} selected
+	 * @memberof Menu
+	 */
+	setCommandSelected(selected: boolean) {
+		const index = this.windowChoicesCommands.currentSelectedIndex;
+		if (index !== -1) {
+			this.windowChoicesCommands.listWindows[index].selected = selected;
+			Manager.Stack.requestPaintHUD = true;
+		}
+	}
+
+	/**
+	 * Switch the cursor between the commands and the team windows.
+	 *
+	 * @memberof Menu
+	 */
+	switchFocus() {
+		if (this.windowChoicesTeam.currentSelectedIndex === -1) {
+			if (this.party().length === 0) {
+				return;
+			}
+			this.focusTeam(false);
+		} else {
+			this.unfocusTeam();
+		}
+		Data.Systems.soundCursor.playSound();
+	}
+
+	/**
+	 * Get the switch arrow rectangle (in game units).
+	 *
+	 * @returns {Rectangle}
+	 * @memberof Menu
+	 */
+	getSwitchArrowRect(): Rectangle {
+		const ws = Data.Systems.getCurrentWindowSkin();
+		const w = ws.arrowUpDown.height / 2;
+		const h = ws.arrowUpDown.width;
+		const left = this.windowChoicesCommands.oX + this.windowChoicesCommands.oW;
+		const right = this.windowChoicesTeam.oX;
+		return new Rectangle(
+			(left + right - w) / 2,
+			this.windowChoicesTeam.oY + (this.windowChoicesTeam.oH - h) / 2,
+			w,
+			h,
+		);
+	}
+
+	/**
+	 * Check if a screen position is on the switch arrow.
+	 *
+	 * @param {number} x - The x mouse position on screen
+	 * @param {number} y - The y mouse position on screen
+	 * @returns {boolean}
+	 * @memberof Menu
+	 */
+	isInsideSwitchArrow(x: number, y: number): boolean {
+		const rect = this.getSwitchArrowRect();
+		const left = this.windowChoicesCommands.oX + this.windowChoicesCommands.oW;
+		return new Rectangle(
+			ScreenResolution.getScreenX(left),
+			ScreenResolution.getScreenY(rect.y - 10),
+			ScreenResolution.getScreenX(this.windowChoicesTeam.oX - left),
+			ScreenResolution.getScreenY(rect.height + 20),
+		).isInside(x, y);
 	}
 
 	/**
@@ -228,11 +339,15 @@ class Menu extends MenuBase {
 				this.onQuitMenu();
 			}
 		} else {
-			// If in reorder team window
+			// If in team window
 			if (Scene.MenuBase.checkCancelMenu(isKey, options)) {
 				this.onTeamUnselect();
 			} else if (Scene.MenuBase.checkActionMenu(isKey, options)) {
-				this.onTeamSelect();
+				if (this.isOrdering) {
+					this.onTeamSelect();
+				} else {
+					Data.Systems.soundImpossible.playSound();
+				}
 			}
 		}
 	}
@@ -273,9 +388,19 @@ class Menu extends MenuBase {
 	onKeyPressedAndRepeat(key: string): boolean {
 		super.onKeyPressedAndRepeat(key);
 		if (this.windowChoicesTeam.currentSelectedIndex === -1) {
+			if (Data.Keyboards.isKeyEqual(key, Data.Keyboards.menuControls.Right)) {
+				this.switchFocus();
+				return true;
+			}
 			return this.windowChoicesCommands.onKeyPressedAndRepeat(key);
 		} else {
-			return this.windowChoicesTeam.onKeyPressedAndRepeat(key);
+			if (Data.Keyboards.isKeyEqual(key, Data.Keyboards.menuControls.Left)) {
+				this.switchFocus();
+				return true;
+			}
+			const res = this.windowChoicesTeam.onKeyPressedAndRepeat(key);
+			this.keepOrderSelected();
+			return res;
 		}
 	}
 
@@ -285,9 +410,18 @@ class Menu extends MenuBase {
 	onMouseMove(x: number, y: number) {
 		super.onMouseMove(x, y);
 		if (this.windowChoicesTeam.currentSelectedIndex === -1) {
+			if (this.party().length > 0 && this.windowChoicesTeam.isInside(x, y)) {
+				this.focusTeam(false);
+				return this.windowChoicesTeam.onMouseMove(x, y);
+			}
 			return this.windowChoicesCommands.onMouseMove(x, y);
 		} else {
-			return this.windowChoicesTeam.onMouseMove(x, y);
+			if (!this.isOrdering && this.windowChoicesCommands.isInside(x, y)) {
+				this.unfocusTeam();
+				return this.windowChoicesCommands.onMouseMove(x, y);
+			}
+			this.windowChoicesTeam.onMouseMove(x, y);
+			this.keepOrderSelected();
 		}
 	}
 
@@ -296,6 +430,10 @@ class Menu extends MenuBase {
 	 */
 	onMouseUp(x: number, y: number) {
 		super.onMouseUp(x, y);
+		if (Inputs.mouseLeftPressed && this.party().length > 0 && this.isInsideSwitchArrow(x, y)) {
+			this.switchFocus();
+			return;
+		}
 		this.action(false, { x: x, y: y });
 	}
 
@@ -311,6 +449,15 @@ class Menu extends MenuBase {
 		// Draw the windows
 		this.windowChoicesCommands.draw();
 		this.windowChoicesTeam.draw();
+		if (this.party().length > 0) {
+			const ws = Data.Systems.getCurrentWindowSkin();
+			const rect = this.getSwitchArrowRect();
+			if (this.windowChoicesTeam.currentSelectedIndex === -1) {
+				ws.drawArrowRight(rect.x, rect.y);
+			} else {
+				ws.drawArrowLeft(rect.x, rect.y);
+			}
+		}
 
 		// Draw play time and currencies
 		this.windowTimeCurrencies.draw();

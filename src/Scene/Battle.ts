@@ -96,7 +96,7 @@ class Battle extends Map {
 	public static WINDOW_EXPERIENCE_Y = 120;
 	public static WINDOW_EXPERIENCE_WIDTH = 500;
 	public static WINDOW_STATS_X = 535;
-	public static WINDOW_STATS_Y = 135;
+	public static WINDOW_STATS_Y = 120;
 	public static WINDOW_STATS_WIDTH = 725;
 	public static escapedLastBattle = false;
 

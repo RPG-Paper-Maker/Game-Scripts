@@ -69,10 +69,16 @@ class MenuSkills extends Base {
 			content: new Graphic.Text(Data.Languages.extras.empty.name(), { align: ALIGN.CENTER }),
 			padding: WindowBox.SMALL_SLOT_PADDING,
 		});
-		this.windowBoxUseSkill = new WindowBox(480, 480, 720, 210, {
-			content: new Graphic.UseSkillItem(),
-			padding: WindowBox.SMALL_PADDING_BOX,
-		});
+		this.windowBoxUseSkill = new WindowBox(
+			ScreenResolution.SCREEN_X - Constants.HUGE_SPACE - this.windowBoxInformation.oW,
+			this.windowBoxInformation.oY + this.windowBoxInformation.oH + Constants.MEDIUM_SPACE,
+			this.windowBoxInformation.oW,
+			210,
+			{
+				content: new Graphic.UseSkillItem(),
+				padding: WindowBox.SMALL_PADDING_BOX,
+			},
+		);
 
 		// Update for changing tab
 		this.substep = 0;
@@ -265,7 +271,10 @@ class MenuSkills extends Base {
 	update() {
 		super.update();
 		this.windowChoicesList.update();
-		this.windowChoicesTabs.update();
+		if (this.windowChoicesTabs.update()) {
+			this.updateForTab();
+			this.synchronize();
+		}
 		if (this.windowChoicesList.currentSelectedIndex !== -1) {
 			this.windowBoxUseSkill.update();
 		}

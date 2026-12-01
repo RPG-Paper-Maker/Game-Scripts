@@ -116,6 +116,7 @@ class WindowChoices extends Bitmap {
 	public bordersInsideVisible: boolean;
 	public bordersVisible: boolean;
 	public offsetSelectedIndex: number;
+	public unselectedFirstIndex: number = 0;
 	public choiceWidth: number;
 	public choiceHeight: number;
 	public choiceWidths: number[] | null;
@@ -142,24 +143,14 @@ class WindowChoices extends Bitmap {
 		this.bordersVisible = Utils.valueOrDefault(options.bordersVisible, true);
 		this.choiceWidths = Utils.valueOrDefault(options.choiceWidths, null);
 
-		// Auto-calculate nbItemsMax to fit the available width when choiceWidths is provided
-		if (this.choiceWidths && this.orientation === ORIENTATION_WINDOW.HORIZONTAL && w > 0) {
-			let count = 0;
-			let sumW = 0;
-			for (let j = 0; j < this.choiceWidths.length; j++) {
-				sumW += (j > 0 ? this.space : 0) + this.choiceWidths[j];
-				if (sumW <= w) {
-					count++;
-				} else {
-					break;
-				}
-			}
-			this.nbItemsMax = Math.max(1, count);
-		}
-
 		// Initialize values
 		this.offsetSelectedIndex = 0;
 		this.choiceWidth = w;
+
+		// Auto-calculate nbItemsMax to fit the available width when choiceWidths is provided
+		if (this.isVariableWidth() && w > 0) {
+			this.nbItemsMax = this.getVariableVisibleCount(0);
+		}
 		this.choiceHeight = h;
 		this.startTime = new Date().getTime();
 		this.mouseArrowTime = new Date().getTime();
@@ -225,6 +216,91 @@ class WindowChoices extends Bitmap {
 				slotY0 +
 					(this.orientation === ORIENTATION_WINDOW.HORIZONTAL ? 0 : i * (this.choiceHeight + this.space)),
 			);
+		}
+	}
+
+	/**
+	 *  Check if the choices are horizontal with per-item widths.
+	 *  @returns {boolean}
+	 */
+	isVariableWidth(): boolean {
+		return !!this.choiceWidths && this.orientation === ORIENTATION_WINDOW.HORIZONTAL;
+	}
+
+	/**
+	 *  Get the number of per-item width choices fitting in the window from a first index.
+	 *  @param {number} first - The index of the first visible choice
+	 *  @returns {number}
+	 */
+	getVariableVisibleCount(first: number): number {
+		const maxWidth = this.choiceWidth - 2 * this.padding[0];
+		let count = 0;
+		let sumW = 0;
+		for (let j = first; j < this.choiceWidths.length; j++) {
+			sumW += (count > 0 ? this.space : 0) + this.choiceWidths[j];
+			if (sumW <= maxWidth || count === 0) {
+				count++;
+			} else {
+				break;
+			}
+		}
+		return count;
+	}
+
+	/**
+	 *  Get the right edge of the last visible per-item width choice.
+	 *  @returns {number}
+	 */
+	getVariableVisibleRight(): number {
+		const first = this.getFirstVisibleIndex();
+		let right = this.oX + this.padding[0];
+		for (let i = 0; i < this.size; i++) {
+			right += this.choiceWidths[first + i] + (i > 0 ? this.space : 0);
+		}
+		return right;
+	}
+
+	/**
+	 *  Scroll the per-item width choices so that the selected choice is
+	 *  visible, displaying as many choices as possible.
+	 */
+	updateVariableView() {
+		if (!this.isVariableWidth() || this.currentSelectedIndex === -1 || this.listWindows.length === 0) {
+			return;
+		}
+		const current = this.currentSelectedIndex;
+		let first = Math.max(0, Math.min(this.getFirstVisibleIndex(), current));
+		while (current >= first + this.getVariableVisibleCount(first)) {
+			first++;
+		}
+		this.offsetSelectedIndex = current - first;
+		this.size = this.getVariableVisibleCount(first);
+		this.setW(this.getVariableVisibleRight() - this.oX);
+	}
+
+	/**
+	 *  Get the index of the first visible choice.
+	 *  @returns {number}
+	 */
+	getFirstVisibleIndex(): number {
+		return this.currentSelectedIndex === -1
+			? this.unselectedFirstIndex
+			: this.currentSelectedIndex - this.offsetSelectedIndex;
+	}
+
+	/**
+	 *  Scroll the visible choices while no choice is selected.
+	 *  @param {number} delta - The number of choices to scroll
+	 */
+	scrollUnselected(delta: number) {
+		const index = Math.max(
+			0,
+			Math.min(this.unselectedFirstIndex + delta, this.listWindows.length - this.size),
+		);
+		if (index !== this.unselectedFirstIndex) {
+			this.unselectedFirstIndex = index;
+			Data.Systems.soundCursor.playSound();
+			Manager.Stack.requestPaintHUD = true;
 		}
 	}
 
@@ -338,6 +414,8 @@ class WindowChoices extends Bitmap {
 			this.currentSelectedIndex = -1;
 		}
 		this.offsetSelectedIndex = offsetSelectedIndex;
+		this.unselectedFirstIndex = Math.max(0, Math.min(this.unselectedFirstIndex, totalNb - this.size));
+		this.updateVariableView();
 
 		// Update HUD
 		Manager.Stack.requestPaintHUD = true;
@@ -398,6 +476,7 @@ class WindowChoices extends Bitmap {
 	unselect() {
 		if (this.currentSelectedIndex !== -1 && this.listWindows.length > 0) {
 			this.listWindows[this.currentSelectedIndex].selected = false;
+			this.unselectedFirstIndex = this.getFirstVisibleIndex();
 			this.currentSelectedIndex = -1;
 			this.offsetSelectedIndex = 0;
 			Manager.Stack.requestPaintHUD = true;
@@ -410,6 +489,13 @@ class WindowChoices extends Bitmap {
 	 */
 	select(i: number) {
 		if (this.listWindows.length > 0) {
+			if (
+				this.currentSelectedIndex === -1 &&
+				i >= this.unselectedFirstIndex &&
+				i < this.unselectedFirstIndex + this.size
+			) {
+				this.offsetSelectedIndex = i - this.unselectedFirstIndex;
+			}
 			if (i >= this.listWindows.length) {
 				i = this.listWindows.length - 1;
 				this.offsetSelectedIndex = this.size - 1;
@@ -423,6 +509,7 @@ class WindowChoices extends Bitmap {
 			}
 			this.currentSelectedIndex = i;
 			this.listWindows[this.currentSelectedIndex].selected = true;
+			this.updateVariableView();
 			Manager.Stack.requestPaintHUD = true;
 		}
 	}
@@ -464,7 +551,7 @@ class WindowChoices extends Bitmap {
 			if (this.offsetSelectedIndex > 0) {
 				this.offsetSelectedIndex--;
 			}
-		} else if (index === 0 && this.orientation !== ORIENTATION_WINDOW.HORIZONTAL) {
+		} else if (index === 0) {
 			this.currentSelectedIndex = this.listWindows.length - 1;
 			this.offsetSelectedIndex = this.size - 1;
 		}
@@ -484,7 +571,7 @@ class WindowChoices extends Bitmap {
 			if (this.offsetSelectedIndex < this.size - 1) {
 				this.offsetSelectedIndex++;
 			}
-		} else if (index === this.listWindows.length - 1 && this.orientation !== ORIENTATION_WINDOW.HORIZONTAL) {
+		} else if (index === this.listWindows.length - 1) {
 			this.currentSelectedIndex = 0;
 			this.offsetSelectedIndex = 0;
 		}
@@ -528,23 +615,50 @@ class WindowChoices extends Bitmap {
 	/**
 	 *  Update the widget.
 	 */
-	update() {
+	update(): boolean {
+		const index = this.currentSelectedIndex;
 		const t = new Date().getTime();
 		if (t - this.mouseArrowTime >= WindowChoices.TIME_WAIT_MOUSE_ARROW) {
 			this.mouseArrowTime = t;
-			const offset = this.currentSelectedIndex === -1 ? -1 : this.offsetSelectedIndex;
+			if (this.orientation === ORIENTATION_WINDOW.HORIZONTAL && index !== -1) {
+				const first = this.getFirstVisibleIndex();
+				const isUp = this.isMouseInArrowUp && first > 0;
+				const isDown = this.isMouseInArrowDown && first + this.size < this.listWindows.length;
+				if (isUp || isDown) {
+					this.listWindows[index].selected = false;
+					if (isUp) {
+						this.currentSelectedIndex = first - 1;
+						this.offsetSelectedIndex = 0;
+					} else {
+						this.currentSelectedIndex = first + this.size;
+						this.offsetSelectedIndex = this.size - 1;
+					}
+					Data.Systems.soundCursor.playSound();
+					this.selectCurrent();
+				}
+				return index !== this.currentSelectedIndex;
+			}
 			// If pressing on arrow up
-			if (this.isMouseInArrowUp && this.currentSelectedIndex - offset > 0) {
-				this.goArrowUp();
+			if (this.isMouseInArrowUp && this.getFirstVisibleIndex() > 0) {
+				if (this.currentSelectedIndex === -1) {
+					this.scrollUnselected(-1);
+				} else {
+					this.goArrowUp();
+				}
 			}
 			// If pressing on arrow down
 			if (
 				this.isMouseInArrowDown &&
-				this.currentSelectedIndex - offset < this.listWindows.length - this.nbItemsMax
+				this.getFirstVisibleIndex() + this.size < this.listWindows.length
 			) {
-				this.goArrowDown();
+				if (this.currentSelectedIndex === -1) {
+					this.scrollUnselected(1);
+				} else {
+					this.goArrowDown();
+				}
 			}
 		}
+		return false;
 	}
 
 	/**
@@ -613,17 +727,25 @@ class WindowChoices extends Bitmap {
 		this.isMouseInArrowDown = false;
 		this.isMouseInArrowUp = false;
 		// If inside the main window
-		if (this.currentSelectedIndex !== -1 && this.isInside(x, y)) {
+		if (
+			this.currentSelectedIndex !== -1 &&
+			this.isInside(x, y) &&
+			!(this.isVariableWidth() && x < this.x + ScreenResolution.getScreenX(this.padding[0]))
+		) {
 			let index: number;
 			// Check which window
 			if (this.orientation === ORIENTATION_WINDOW.HORIZONTAL) {
 				if (this.choiceWidths) {
+					const first = this.getFirstVisibleIndex();
+					let right = this.x + ScreenResolution.getScreenX(this.padding[0]);
 					index = this.size - 1;
 					for (let j = 0; j < this.size; j++) {
-						if (x < this.listWindows[j].x + this.listWindows[j].w) {
+						right += ScreenResolution.getScreenX(this.choiceWidths[first + j]);
+						if (x < right) {
 							index = j;
 							break;
 						}
+						right += ScreenResolution.getScreenX(this.space);
 					}
 				} else {
 					index = Math.floor((x - this.x) / ScreenResolution.getScreenX(this.choiceWidth + this.space));
@@ -647,7 +769,6 @@ class WindowChoices extends Bitmap {
 			}
 		} else {
 			// If on arrow
-			const offset = this.currentSelectedIndex === -1 ? -1 : this.offsetSelectedIndex;
 			const ws = Data.Systems.getCurrentWindowSkin();
 			const arrowW = ScreenResolution.getScreenXY(ws.arrowUpDown.width);
 			const arrowH = ScreenResolution.getScreenXY(ws.arrowUpDown.height / 2);
@@ -659,27 +780,30 @@ class WindowChoices extends Bitmap {
 				const arrowWScreen = ScreenResolution.getScreenXY(ws.arrowUpDown.width);
 				const arrowY = this.y + (this.h - arrowWScreen) / 2;
 				const leftEdge = this.x + ScreenResolution.getScreenX(this.padding[0]);
-				if (this.currentSelectedIndex - offset > 0) {
+				if (this.getFirstVisibleIndex() > 0) {
 					const rect = new Rectangle(leftEdge - arrowHScreen, arrowY, arrowHScreen, arrowWScreen);
 					if (rect.isInside(x, y)) {
 						this.isMouseInArrowUp = true;
 					}
 				}
-				if (this.currentSelectedIndex - offset < this.listWindows.length - this.nbItemsMax) {
-					const rect = new Rectangle(this.x + this.w, arrowY, arrowHScreen, arrowWScreen);
+				if (this.getFirstVisibleIndex() + this.size < this.listWindows.length) {
+					const rightEdge = this.choiceWidths
+						? ScreenResolution.getScreenX(this.getVariableVisibleRight())
+						: this.x + this.w;
+					const rect = new Rectangle(rightEdge, arrowY, arrowHScreen, arrowWScreen);
 					if (rect.isInside(x, y)) {
 						this.isMouseInArrowDown = true;
 					}
 				}
 			} else {
 				const arrowX = this.x + this.w / 2 - arrowW / 2;
-				if (this.currentSelectedIndex - offset > 0) {
+				if (this.getFirstVisibleIndex() > 0) {
 					const rect = new Rectangle(arrowX, this.y - arrowH - 1, arrowW, arrowH);
 					if (rect.isInside(x, y)) {
 						this.isMouseInArrowUp = true;
 					}
 				}
-				if (this.currentSelectedIndex - offset < this.listWindows.length - this.nbItemsMax) {
+				if (this.getFirstVisibleIndex() + this.size < this.listWindows.length) {
 					const rect = new Rectangle(arrowX, this.y + this.h + 1, arrowW, arrowH);
 					if (rect.isInside(x, y)) {
 						this.isMouseInArrowDown = true;
@@ -719,7 +843,6 @@ class WindowChoices extends Bitmap {
 		if (!this.bordersInsideVisible && this.bordersVisible) {
 			this.windowMain.draw();
 		}
-		const offset = this.currentSelectedIndex === -1 ? -1 : this.offsetSelectedIndex;
 		let index: number;
 		// Right edge of the last visible item in game units (used for horizontal arrow placement)
 		let visibleRightX = this.oX + this.oW;
@@ -729,7 +852,7 @@ class WindowChoices extends Bitmap {
 			// based on the currently visible items (offset may have shifted the view)
 			let xOff = this.oX + this.padding[0];
 			for (let i = 0; i < this.size; i++) {
-				index = i + this.currentSelectedIndex - offset;
+				index = i + this.getFirstVisibleIndex();
 				const iw = this.choiceWidths[index];
 				const wp = this.listWindows[index].padding;
 				const wDim = [xOff, this.oY, iw, this.choiceHeight];
@@ -745,7 +868,7 @@ class WindowChoices extends Bitmap {
 			visibleRightX = xOff - this.space;
 		} else {
 			for (let i = 0; i < this.size; i++) {
-				index = i + this.currentSelectedIndex - offset;
+				index = i + this.getFirstVisibleIndex();
 				this.listWindows[index].draw(
 					true,
 					this.listWindows[i].windowDimension,
@@ -763,18 +886,18 @@ class WindowChoices extends Bitmap {
 			// After -90° rotation the bounding box is (arrowH wide × arrowW tall)
 			const arrowY = this.oY + (this.oH - arrowW) / 2;
 			const leftEdge = this.oX + this.padding[0];
-			if (this.currentSelectedIndex - offset > 0) {
+			if (this.getFirstVisibleIndex() > 0) {
 				ws.drawArrowLeft(leftEdge - arrowH, arrowY);
 			}
-			if (this.currentSelectedIndex - offset < this.listWindows.length - this.nbItemsMax) {
+			if (this.getFirstVisibleIndex() + this.size < this.listWindows.length) {
 				ws.drawArrowRight(visibleRightX, arrowY);
 			}
 		} else {
 			const arrowX = this.oX + (this.oW + this.padding[0] * 2 - arrowW) / 2;
-			if (this.currentSelectedIndex - offset > 0) {
+			if (this.getFirstVisibleIndex() > 0) {
 				ws.drawArrowUp(arrowX, this.oY - arrowH - 1);
 			}
-			if (this.currentSelectedIndex - offset < this.listWindows.length - this.nbItemsMax) {
+			if (this.getFirstVisibleIndex() + this.size < this.listWindows.length) {
 				ws.drawArrowDown(arrowX, this.oY + this.oH + 1);
 			}
 		}

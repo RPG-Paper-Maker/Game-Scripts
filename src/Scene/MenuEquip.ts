@@ -418,7 +418,9 @@ class MenuEquip extends MenuBase {
 	 */
 	update() {
 		Scene.Base.prototype.update.call(Scene.Map.current);
-		this.windowChoicesTabs.update();
+		if (this.windowChoicesTabs.update()) {
+			this.updateForTab();
+		}
 		this.windowChoicesEquipment.update();
 		this.windowChoicesList.update();
 	}

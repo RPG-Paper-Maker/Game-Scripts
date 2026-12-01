@@ -269,8 +269,18 @@ class Player extends Base {
 	 *  @param {number} y - The y position to draw graphic
 	 *  @param {number} w - The width dimention to draw graphic
 	 *  @param {number} h - The height dimention to draw graphic
+	 *  @param {number} [yOffset] - The y offset of the stats
+	 *  @param {number} [slotWidth=0] - If > 0, the battler is centered in this
+	 *  width and the bars take all of it
 	 */
-	drawCharacter(x: number, y: number, w: number, h: number, yOffset = ScreenResolution.getScreenY(150)) {
+	drawCharacter(
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		yOffset = ScreenResolution.getScreenY(150),
+		slotWidth = 0,
+	) {
 		// Battler
 		const coef = Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE;
 		const wBattler = this.battler.w / this.battlerFrame.frames;
@@ -278,7 +288,7 @@ class Player extends Base {
 		const owBattler = this.battler.oW / this.battlerFrame.frames;
 		const ohBattler = this.battler.oH / Data.Systems.battlersColumns;
 		this.battlerRect.setCoords(
-			x,
+			slotWidth > 0 ? Math.round(x + (slotWidth - wBattler * coef) / 2) : x,
 			y + yOffset - hBattler * coef - ScreenResolution.getScreenY(23),
 			wBattler * coef,
 			hBattler * coef,
@@ -310,7 +320,7 @@ class Player extends Base {
 		let yStat: number;
 		for (let i = 0, l = this.listStatistics.length; i < l; i++) {
 			yStat = yOffset + i * ScreenResolution.getScreenY(18);
-			this.listStatistics[i].draw(x, y + yStat, 0, h);
+			this.listStatistics[i].draw(x, y + yStat, slotWidth, h);
 		}
 	}
 

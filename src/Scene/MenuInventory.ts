@@ -335,7 +335,10 @@ class MenuInventory extends Base {
 			Manager.Stack.requestPaintHUD = true;
 		}
 		this.windowChoicesList.update();
-		this.windowChoicesTabs.update();
+		if (this.windowChoicesTabs.update()) {
+			this.updateForTab();
+			this.synchronize();
+		}
 		if (this.windowChoicesList.currentSelectedIndex !== -1) {
 			this.windowBoxUseItem.update();
 		}

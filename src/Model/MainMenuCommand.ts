@@ -72,7 +72,7 @@ export class MainMenuCommand extends Localization {
 			case MAIN_MENU_COMMAND_KIND.ORDER:
 				return () => {
 					if (Game.current.teamHeroes.length > 0) {
-						context.windowChoicesTeam.select(0);
+						context.focusTeam(true);
 						return true;
 					}
 					return false;
