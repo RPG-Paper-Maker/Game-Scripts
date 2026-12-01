@@ -20,6 +20,8 @@ import {
 	EFFECT_KIND,
 	EFFECT_SPECIAL_ACTION_KIND,
 	ITEM_KIND,
+	Mathf,
+	TARGET_KIND,
 } from '../Common';
 import { Animation, Battler, Game, Item } from '../Core';
 
@@ -38,6 +40,9 @@ class BattleAnimation {
 	public runOnEnemy = false;
 	public isBattlerTurn = false;
 	private pendingBattlerStep: BATTLER_STEP = BATTLER_STEP.NORMAL;
+	private rootTargetKind: TARGET_KIND = TARGET_KIND.NONE;
+	private originalTargets: Battler[] = null;
+	private performTargetsSkill: Model.CommonSkillItem = null;
 
 	public constructor(battle: Scene.Battle) {
 		this.battle = battle;
@@ -52,6 +57,9 @@ class BattleAnimation {
 			runOnEnemy: this.runOnEnemy,
 			isBattlerTurn: this.isBattlerTurn,
 			pendingBattlerStep: this.pendingBattlerStep,
+			rootTargetKind: this.rootTargetKind,
+			originalTargets: this.originalTargets,
+			performTargetsSkill: this.performTargetsSkill,
 		};
 	}
 
@@ -63,6 +71,9 @@ class BattleAnimation {
 		this.runOnEnemy = state.runOnEnemy;
 		this.isBattlerTurn = state.isBattlerTurn;
 		this.pendingBattlerStep = state.pendingBattlerStep;
+		this.rootTargetKind = state.rootTargetKind;
+		this.originalTargets = state.originalTargets;
+		this.performTargetsSkill = state.performTargetsSkill;
 	}
 
 	/**
@@ -206,6 +217,9 @@ class BattleAnimation {
 				this.battle.subStep = 2;
 				break;
 		}
+		this.rootTargetKind = content ? content.targetKind : (this.battle.attackSkill?.targetKind ?? TARGET_KIND.NONE);
+		this.originalTargets = null;
+		this.performTargetsSkill = null;
 		this.battle.currentEffectIndex = -1;
 		if (this.battle.effects.length > 0) {
 			this.battle.effects[0].getMissAndCrit();
@@ -227,6 +241,92 @@ class BattleAnimation {
 			this.battle.user.updateUVs();
 			this.startRunToTarget();
 			this.battle.subStep = 3;
+		}
+	}
+
+	/**
+	 *  Execute an effect, switching to the targets of the performed skill if it
+	 *  comes from a perform skill effect.
+	 *  @param {Model.Effect} effect - The effect to execute
+	 */
+	executeEffect(effect: Model.Effect) {
+		const skill =
+			effect.performSkill && effect.performSkill.targetKind !== this.rootTargetKind ? effect.performSkill : null;
+		if (skill !== this.performTargetsSkill) {
+			const targets = skill ? this.getPerformTargets(skill) : null;
+			if (targets) {
+				if (!this.originalTargets) {
+					this.originalTargets = this.battle.targets;
+				}
+				this.battle.targets = targets;
+				this.performTargetsSkill = skill;
+				this.clearDamages(targets);
+			} else if (this.originalTargets) {
+				this.clearDamages(this.originalTargets);
+				this.battle.targets = this.originalTargets;
+				this.originalTargets = null;
+				this.performTargetsSkill = null;
+			}
+		}
+		effect.execute(true);
+	}
+
+	/**
+	 *  Get the targets of a performed skill, or null to keep the current ones.
+	 *  @param {Model.CommonSkillItem} skill - The performed skill
+	 *  @returns {Battler[]}
+	 */
+	getPerformTargets(skill: Model.CommonSkillItem): Battler[] {
+		const user = this.battle.user;
+		const originals = this.originalTargets ?? this.battle.targets;
+		const isAllyKind = (kind: TARGET_KIND) => kind === TARGET_KIND.ALLY || kind === TARGET_KIND.ALL_ALLIES;
+		const isEnemyKind = (kind: TARGET_KIND) => kind === TARGET_KIND.ENEMY || kind === TARGET_KIND.ALL_ENEMIES;
+		const userKind = user ? user.player.kind : CHARACTER_KIND.HERO;
+		let side: CHARACTER_KIND;
+		switch (skill.targetKind) {
+			case TARGET_KIND.USER:
+				return user ? [user] : null;
+			case TARGET_KIND.ENEMY:
+			case TARGET_KIND.ALL_ENEMIES:
+				side =
+					isEnemyKind(this.rootTargetKind) && originals.length > 0
+						? originals[0].player.kind
+						: userKind === CHARACTER_KIND.HERO
+							? CHARACTER_KIND.MONSTER
+							: CHARACTER_KIND.HERO;
+				break;
+			case TARGET_KIND.ALLY:
+			case TARGET_KIND.ALL_ALLIES:
+				side = isAllyKind(this.rootTargetKind) && originals.length > 0 ? originals[0].player.kind : userKind;
+				break;
+			default:
+				return null;
+		}
+		const hasTargetFormula = skill.targetConditionFormula.getValue() !== null;
+		const possible = this.battle.battlers[side].filter(
+			(battler) =>
+				!battler.hidden &&
+				(hasTargetFormula || !battler.player.isDead()) &&
+				skill.isPossible(battler.player, false),
+		);
+		if (possible.length === 0) {
+			return null;
+		}
+		if (skill.targetKind === TARGET_KIND.ENEMY || skill.targetKind === TARGET_KIND.ALLY) {
+			return [possible.find((battler) => originals.includes(battler)) ?? possible[Mathf.random(0, possible.length - 1)]];
+		}
+		return possible;
+	}
+
+	/**
+	 *  Clear the damages displayed on battlers.
+	 *  @param {Battler[]} battlers - The battlers
+	 */
+	clearDamages(battlers: Battler[]) {
+		for (const battler of battlers) {
+			battler.damages = null;
+			battler.isDamagesMiss = false;
+			battler.isDamagesCritical = false;
 		}
 	}
 
@@ -332,7 +432,7 @@ class BattleAnimation {
 							this.battle.currentEffectIndex++;
 							for (l = this.battle.effects.length; this.battle.currentEffectIndex < l; this.battle.currentEffectIndex++) {
 								const effect = this.battle.effects[this.battle.currentEffectIndex];
-								effect.execute(true);
+								this.executeEffect(effect);
 								if (!effect.canSkip && effect.isAnimated()) {
 									if (effect.kind === EFFECT_KIND.STATUS) {
 										this.battle.currentTargetIndex = -1;
@@ -413,6 +513,7 @@ class BattleAnimation {
 					// Apply effect
 					if (this.battle.currentTargetIndex === null) {
 						(<Graphic.Text>this.battle.windowTopInformations.content).setText(this.battle.informationText);
+						this.clearDamages(this.battle.targets);
 						this.battle.currentEffectIndex++;
 						for (
 							l = this.battle.effects.length;
@@ -420,7 +521,7 @@ class BattleAnimation {
 							this.battle.currentEffectIndex++
 						) {
 							const effect = this.battle.effects[this.battle.currentEffectIndex];
-							effect.execute(true);
+							this.executeEffect(effect);
 							if (!effect.canSkip && effect.isAnimated()) {
 								if (effect.kind === EFFECT_KIND.STATUS) {
 									this.battle.currentTargetIndex = -1;
@@ -468,6 +569,12 @@ class BattleAnimation {
 						return;
 					} else {
 						let target: Battler;
+						if (this.originalTargets) {
+							this.clearDamages(this.battle.targets);
+							this.battle.targets = this.originalTargets;
+							this.originalTargets = null;
+							this.performTargetsSkill = null;
+						}
 						for (i = 0, l = this.battle.targets.length; i < l; i++) {
 							target = this.battle.targets[i];
 							target.updateDead(false);

@@ -206,16 +206,23 @@ class BattleStartTurn {
 						side = Mathf.random(0, 1) === 0 ? CHARACTER_KIND.HERO : CHARACTER_KIND.MONSTER;
 						break;
 				}
-				switch (skill.targetKind) {
-					case TARGET_KIND.ALL_ENEMIES: {
-						this.battle.targets = this.battle.battlers[side];
-						break;
-					}
-					case TARGET_KIND.ENEMY: {
-						this.battle.targets = [
-							this.battle.battlers[side][Mathf.random(0, this.battle.battlers[side].length - 1)],
-						];
-						break;
+				this.battle.skill = skill;
+				const possibleTargets = this.battle.battlers[side].filter((_b, i) =>
+					this.battle.isDefined(side, i, true),
+				);
+				if (possibleTargets.length === 0) {
+					this.battle.battleCommandKind = EFFECT_SPECIAL_ACTION_KIND.DO_NOTHING;
+					this.battle.targets = [];
+				} else {
+					switch (skill.targetKind) {
+						case TARGET_KIND.ALL_ENEMIES: {
+							this.battle.targets = possibleTargets;
+							break;
+						}
+						case TARGET_KIND.ENEMY: {
+							this.battle.targets = [possibleTargets[Mathf.random(0, possibleTargets.length - 1)]];
+							break;
+						}
 					}
 				}
 			}

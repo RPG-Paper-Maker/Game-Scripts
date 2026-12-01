@@ -121,6 +121,9 @@ export class Effect extends Base {
 	/** Parent skill/item. */
 	public skillItem: CommonSkillItem;
 
+	/** Skill performed by a perform skill effect this effect comes from. */
+	public performSkill: CommonSkillItem = null;
+
 	/** Indicates if this effect can be skipped (used in HUD). */
 	public canSkip = false;
 

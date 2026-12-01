@@ -187,6 +187,7 @@ class BattleEnemyAttack {
 				number = this.battle.user.itemsNumbers[action.itemID.getValue() as number];
 				if (
 					(number !== undefined && number === 0) ||
+					!Data.Items.get(action.itemID.getValue() as number).isPossible() ||
 					this.battle.user.containsRestriction(STATUS_RESTRICTIONS_KIND.CANT_USE_ITEMS)
 				) {
 					continue;
@@ -259,9 +260,21 @@ class BattleEnemyAttack {
 	}
 
 	/**
-	 *  Define the targets
+	 *  Define the targets, or do nothing if no target can be found.
 	 */
 	defineTargets(restriction: STATUS_RESTRICTIONS_KIND = STATUS_RESTRICTIONS_KIND.NONE) {
+		this.defineTargetsKind(restriction);
+		if (this.battle.skill && this.battle.skill.targetKind !== TARGET_KIND.NONE && this.battle.targets.length === 0) {
+			this.battle.action = this.battle.actionDoNothing;
+			this.battle.battleCommandKind = EFFECT_SPECIAL_ACTION_KIND.DO_NOTHING;
+			this.battle.skill = null;
+		}
+	}
+
+	/**
+	 *  Define the targets according to the action target kind.
+	 */
+	defineTargetsKind(restriction: STATUS_RESTRICTIONS_KIND) {
 		if (!this.battle.action) {
 			this.battle.targets = [];
 			return;
@@ -325,79 +338,68 @@ class BattleEnemyAttack {
 			case TARGET_KIND.ALL_ENEMIES:
 				switch (restriction) {
 					case STATUS_RESTRICTIONS_KIND.ATTACK_RANDOM_ALLY:
-						this.battle.targets = this.battle.battlers[CHARACTER_KIND.MONSTER].filter((b) => !b.player.isDead());
+						this.battle.targets = this.getDefinedTargets(CHARACTER_KIND.MONSTER);
 						return;
 					case STATUS_RESTRICTIONS_KIND.ATTACK_RANDOM_ENEMY:
-						this.battle.targets = this.battle.battlers[CHARACTER_KIND.HERO].filter((b) => !b.player.isDead());
+						this.battle.targets = this.getDefinedTargets(CHARACTER_KIND.HERO);
 						return;
 					case STATUS_RESTRICTIONS_KIND.ATTACK_RANDOM_TARGET:
-						this.battle.targets = (
-							Mathf.random(0, 1) === 0
-								? this.battle.battlers[CHARACTER_KIND.MONSTER]
-								: this.battle.battlers[CHARACTER_KIND.HERO]
-						).filter((b) => !b.player.isDead());
+						this.battle.targets = this.getDefinedTargets(
+							Mathf.random(0, 1) === 0 ? CHARACTER_KIND.MONSTER : CHARACTER_KIND.HERO,
+						);
 						return;
 				}
-				this.battle.targets = this.battle.battlers[CHARACTER_KIND.HERO].filter((b) => !b.player.isDead());
+				this.battle.targets = this.getDefinedTargets(CHARACTER_KIND.HERO);
 				return;
 			case TARGET_KIND.ALL_ALLIES:
 				switch (restriction) {
 					case STATUS_RESTRICTIONS_KIND.ATTACK_RANDOM_ALLY:
-						this.battle.targets = this.battle.battlers[CHARACTER_KIND.HERO].filter((b) => !b.player.isDead());
+						this.battle.targets = this.getDefinedTargets(CHARACTER_KIND.HERO);
 						return;
 					case STATUS_RESTRICTIONS_KIND.ATTACK_RANDOM_ENEMY:
-						this.battle.targets = this.battle.battlers[CHARACTER_KIND.MONSTER].filter((b) => !b.player.isDead());
+						this.battle.targets = this.getDefinedTargets(CHARACTER_KIND.MONSTER);
 						return;
 					case STATUS_RESTRICTIONS_KIND.ATTACK_RANDOM_TARGET:
-						this.battle.targets = (
-							Mathf.random(0, 1) === 0
-								? this.battle.battlers[CHARACTER_KIND.MONSTER]
-								: this.battle.battlers[CHARACTER_KIND.HERO]
-						).filter((b) => !b.player.isDead());
+						this.battle.targets = this.getDefinedTargets(
+							Mathf.random(0, 1) === 0 ? CHARACTER_KIND.MONSTER : CHARACTER_KIND.HERO,
+						);
 						return;
 				}
-				this.battle.targets = this.battle.battlers[CHARACTER_KIND.MONSTER].filter((b) => !b.player.isDead());
+				this.battle.targets = this.getDefinedTargets(CHARACTER_KIND.MONSTER);
 				return;
 		}
 
 		// Select one enemy / ally according to target kind
-		const l = this.battle.battlers[side].length;
+		const possibleTargets = this.getDefinedTargets(side);
 		const targetKindAction =
 			restriction === STATUS_RESTRICTIONS_KIND.NONE
 				? this.battle.action.targetKind
 				: MONSTER_ACTION_TARGET_KIND.RANDOM;
-		let i: number, target: Battler;
+		let target: Battler = null;
 		switch (targetKindAction) {
 			case MONSTER_ACTION_TARGET_KIND.RANDOM:
-				i = Mathf.random(0, l - 1);
-				while (!this.battle.isDefined(side, i, true)) {
-					i++;
-					i = i % l;
+				if (possibleTargets.length > 0) {
+					target = possibleTargets[Mathf.random(0, possibleTargets.length - 1)];
 				}
-				target = this.battle.battlers[side][i];
 				break;
 			case MONSTER_ACTION_TARGET_KIND.WEAK_ENEMIES:
-				i = 0;
-				while (!this.battle.isDefined(side, i, true)) {
-					i++;
-					i = i % l;
-				}
-				target = this.battle.battlers[side][i];
-				const minHP = target.player['hp'];
-				let tempTarget: Battler, tempHP: Battler;
-				while (i < l) {
-					tempTarget = this.battle.battlers[side][i];
-					if (this.battle.isDefined(side, i, true)) {
-						tempHP = tempTarget.player['hp'];
-						if (tempHP < minHP) {
-							target = tempTarget;
-						}
+				for (const possibleTarget of possibleTargets) {
+					if (!target || possibleTarget.player['hp'] < target.player['hp']) {
+						target = possibleTarget;
 					}
-					i++;
 				}
 				break;
 		}
-		this.battle.targets = [target];
+		this.battle.targets = target ? [target] : [];
+	}
+
+	/**
+	 *  Get the battlers of a side that can be targeted by the current skill.
+	 *  @param {CHARACTER_KIND} side - The side
+	 *  @returns {Battler[]}
+	 */
+	getDefinedTargets(side: CHARACTER_KIND): Battler[] {
+		return this.battle.battlers[side].filter((_battler, i) => this.battle.isDefined(side, i, true));
 	}
 
 	/**

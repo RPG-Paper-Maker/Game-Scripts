@@ -129,7 +129,15 @@ class CommonSkillItem extends Icon {
 		for (const effect of this.effects) {
 			if (effect.kind === EFFECT_KIND.PERFORM_SKILL) {
 				const skill = Data.Skills.get(effect.performSkillID.getValue() as number);
-				effects.push(...skill.getEffects());
+				for (const performedEffect of skill.getEffects()) {
+					if (performedEffect.performSkill) {
+						effects.push(performedEffect);
+					} else {
+						const performEffect: Effect = Object.create(performedEffect);
+						performEffect.performSkill = skill;
+						effects.push(performEffect);
+					}
+				}
 			} else {
 				effects.push(effect);
 			}

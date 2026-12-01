@@ -278,11 +278,9 @@ class Battle extends Map {
 		} else if (targetKind === TARGET_KIND.NONE) {
 			return [];
 		} else {
+			const isAlly = targetKind === TARGET_KIND.ALLY || targetKind === TARGET_KIND.ALL_ALLIES;
 			return this.battlers[
-				(targetKind === TARGET_KIND.ALLY || targetKind === TARGET_KIND.ALL_ALLIES) &&
-				this.attackingGroup === CHARACTER_KIND.HERO
-					? CHARACTER_KIND.HERO
-					: CHARACTER_KIND.MONSTER
+				isAlly === (this.attackingGroup === CHARACTER_KIND.HERO) ? CHARACTER_KIND.HERO : CHARACTER_KIND.MONSTER
 			].map((battler) => {
 				return battler.player;
 			});
