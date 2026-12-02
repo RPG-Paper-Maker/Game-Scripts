@@ -96,6 +96,7 @@ class MapObject {
 	public isInScene: boolean;
 	public receivedOneEvent: boolean;
 	public previousOrientation: ORIENTATION;
+	public lastMoveOrientation: ORIENTATION = null;
 	public otherMoveCommand: EventCommand.MoveObject;
 	public previousMoveCommand: EventCommand.MoveObject;
 	public yMountain: number;
@@ -1614,9 +1615,13 @@ class MapObject {
 
 		// Set position
 		let speed = (this.speed.getValue() as number) * MapObject.SPEED_NORMAL * Manager.Stack.averageElapsedTime;
-		if (this.previousOrientation !== null && this.previousOrientation !== this.orientation) {
+		if (
+			this.previousOrientation !== null &&
+			this.lastMoveOrientation !== null &&
+			this.previousOrientation !== this.lastMoveOrientation
+		) {
 			// If already climbing, ignore
-			if (this.isClimbing && this.moving && this.previousOrientation % 2 !== this.orientation % 2) {
+			if (this.isClimbing && this.moving && this.previousOrientation % 2 !== this.lastMoveOrientation % 2) {
 				return [0, 0];
 			}
 			speed *= Math.SQRT1_2;
@@ -1651,6 +1656,7 @@ class MapObject {
 		if (this.previousOrientation !== null) {
 			orientation = this.previousOrientation;
 		}
+		this.lastMoveOrientation = orientation;
 		if (isCameraOrientation) {
 			orientation = Mathf.mod(orientation + Scene.Map.current.camera.getMapOrientation() - 2, 4);
 		}
