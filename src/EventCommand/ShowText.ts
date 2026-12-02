@@ -224,6 +224,13 @@ class ShowText extends Base {
 			return 1;
 		}
 		this.updateTypewriter(currentState);
+		if (
+			Data.Systems.dbOptions.v_tTypewriter &&
+			Data.Systems.dbOptions.v_tTypewriterSkip &&
+			(<Graphic.Message>this.windowMain.content).isFullyRevealed()
+		) {
+			return 1;
+		}
 		currentState.frameTick += Manager.Stack.elapsedTime;
 		if (currentState.frameTick >= currentState.frameDuration) {
 			currentState.frame = (currentState.frame + 1) % Data.Systems.FRAMES;

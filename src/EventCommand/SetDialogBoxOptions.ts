@@ -46,6 +46,7 @@ class SetDialogBoxOptions extends Base {
 	public tTypewriterInterval: Model.DynamicValue;
 	public tTypewriterSound: Model.DynamicValue;
 	public tTypewriterVolume: Model.DynamicValue;
+	public tTypewriterSkip: boolean;
 	public v_windowSkin: Model.WindowSkin;
 	public v_x: number;
 	public v_y: number;
@@ -72,6 +73,7 @@ class SetDialogBoxOptions extends Base {
 	public v_tTypewriterInterval: number;
 	public v_tTypewriterSound: number;
 	public v_tTypewriterVolume: number;
+	public v_tTypewriterSkip: boolean;
 
 	constructor(command: any[]) {
 		super();
@@ -157,6 +159,9 @@ class SetDialogBoxOptions extends Base {
 		}
 		if (Utils.numberToBool(command[iterator.i++])) {
 			this.tTypewriterVolume = Model.DynamicValue.createValueCommand(command, iterator);
+		}
+		if (Utils.numberToBool(command[iterator.i++])) {
+			this.tTypewriterSkip = !Utils.numberToBool(command[iterator.i++]);
 		}
 	}
 
@@ -247,6 +252,9 @@ class SetDialogBoxOptions extends Base {
 		}
 		if (this.tTypewriterVolume !== undefined) {
 			Data.Systems.dbOptions.v_tTypewriterVolume = this.tTypewriterVolume.getValue() as number;
+		}
+		if (this.tTypewriterSkip !== undefined) {
+			Data.Systems.dbOptions.v_tTypewriterSkip = this.tTypewriterSkip;
 		}
 		return 1;
 	}
