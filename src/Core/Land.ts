@@ -91,6 +91,13 @@ export class Land extends MapElement {
 		const center = new THREE.Vector3(a, b, c);
 		Mathf.rotateQuadEuler(vecA, vecB, vecC, vecD, center, position.toRotationEuler());
 		geometry.pushQuadVertices(vecA, vecB, vecC, vecD);
+		if (position.layer !== 0) {
+			geometry.pushLayerDir(
+				new THREE.Vector3(0, this.up ? position.layer : -position.layer, 0),
+				4,
+				Scene.Map.current.camera.getLayerDepthOffset(),
+			);
+		}
 
 		// Indices
 		geometry.pushQuadIndices(count * 4);

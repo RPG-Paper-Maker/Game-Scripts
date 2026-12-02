@@ -78,6 +78,15 @@ export class CustomGeometryFace extends CustomGeometry {
 		this.setAttribute('position', new THREE.Float32BufferAttribute(this.b_vertices, 3));
 		this.boundingSphere = null;
 		this.b_vertices = [];
+		const dirs = this.layerDirs;
+		if (dirs) {
+			for (let i = 0, l = dirs.length; i < l; i += 3) {
+				vertex.set(dirs[i], dirs[i + 1], dirs[i + 2]).applyAxisAngle(axis, a);
+				dirs[i] = vertex.x;
+				dirs[i + 1] = vertex.y;
+				dirs[i + 2] = vertex.z;
+			}
+		}
 		this.computeVertexNormals();
 	}
 
@@ -85,6 +94,7 @@ export class CustomGeometryFace extends CustomGeometry {
 	 *  Update vertices, indices, and uvs buffer geometry attributes.
 	 */
 	updateAttributes() {
+		this.flushLayerDirs();
 		this.setAttribute('position', new THREE.Float32BufferAttribute(this.b_vertices, 3));
 		this.b_vertices = [];
 		this.setIndex(this.b_indices);

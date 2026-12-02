@@ -90,6 +90,21 @@ class Sprite extends MapElement {
 	 *   @param {number} angle - The angle in degree
 	 *   @param {THREE.Vector3} axis - The vector axis
 	 */
+	getLayerSign(): number {
+		return this.kind !== ELEMENT_MAP_KIND.SPRITES_FACE && !this.front ? -1 : 1;
+	}
+
+	pushLayerDir(geometry: CustomGeometry, layerDir: THREE.Vector3, angleY: number, euler: THREE.Euler, depth: number) {
+		if (layerDir.z === 0) {
+			return;
+		}
+		const dir = layerDir.clone();
+		if (angleY !== 0) {
+			dir.applyAxisAngle(Sprite.Y_AXIS, Mathf.degreesToRadians(angleY));
+		}
+		geometry.pushLayerDir(dir.applyEuler(euler), 4, depth);
+	}
+
 	static rotateSprite(
 		vecA: THREE.Vector3,
 		vecB: THREE.Vector3,
@@ -145,12 +160,7 @@ class Sprite extends MapElement {
 		position: Position,
 		size: THREE.Vector3,
 	) {
-		let zPlus = position.layer * Scene.Map.current.camera.getLayerDepthOffset();
-
-		// Apply an offset according to layer position
-		if (this.kind !== ELEMENT_MAP_KIND.SPRITES_FACE && !this.front) {
-			zPlus *= -1;
-		}
+		const zPlus = this.getLayerSign() * position.layer * Scene.Map.current.camera.getLayerDepthOffset();
 		pos.setX(this.xOffset);
 		pos.setY(this.yOffset);
 		pos.setZ(this.zOffset + zPlus);
@@ -199,6 +209,8 @@ class Sprite extends MapElement {
 
 		// For static sprites
 		this.getVectors(vecA, vecB, vecC, vecD, pos, position, size);
+		const layerDepth = Scene.Map.current.camera.getLayerDepthOffset();
+		const layerDir = new THREE.Vector3(0, 0, this.getLayerSign() * position.layer);
 		if (localPosition !== null) {
 			vecA.add(localPosition);
 			vecB.add(localPosition);
@@ -322,6 +334,7 @@ class Sprite extends MapElement {
 			rotation.y = 0;
 			Mathf.rotateQuadEuler(vecFaceA, vecFaceB, vecFaceC, vecFaceD, c, rotation);
 			geometry.pushQuadVerticesFace(vecFaceA, vecFaceB, vecFaceC, vecFaceD, c);
+			this.pushLayerDir(geometry, layerDir, 0, rotation, layerDepth);
 			geometry.pushQuadIndices(count);
 			geometry.pushQuadUVs(texA, texB, texC, texD);
 			count = count + 4;
@@ -346,6 +359,7 @@ class Sprite extends MapElement {
 				texD,
 				count,
 			);
+			this.pushLayerDir(geometry, layerDir, 0, position.toRotationEuler(), layerDepth);
 		}
 
 		// Double sprite
@@ -368,6 +382,7 @@ class Sprite extends MapElement {
 				texD,
 				count,
 			);
+			this.pushLayerDir(geometry, layerDir, 90, position.toRotationEuler(), layerDepth);
 
 			// Quadra sprite
 			if (this.kind === ELEMENT_MAP_KIND.SPRITES_QUADRA) {
@@ -409,6 +424,7 @@ class Sprite extends MapElement {
 					texD,
 					count,
 				);
+				this.pushLayerDir(geometry, layerDir, 45, position.toRotationEuler(), layerDepth);
 				count = Sprite.addStaticSpriteToGeometry(
 					geometry,
 					vecQuadra2A,
@@ -421,6 +437,7 @@ class Sprite extends MapElement {
 					texD,
 					count,
 				);
+				this.pushLayerDir(geometry, layerDir, -45, position.toRotationEuler(), layerDepth);
 			}
 		}
 		return [count, objCollision];

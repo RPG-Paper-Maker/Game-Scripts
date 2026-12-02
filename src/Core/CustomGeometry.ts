@@ -23,6 +23,9 @@ export class CustomGeometry extends THREE.BufferGeometry {
 	public b_vertices: number[] = [];
 	public b_indices: number[] = [];
 	public b_uvs: number[] = [];
+	public b_layerDirs: number[] = [];
+	public layerDirs: Float32Array = null;
+	public layerDepth = 0;
 
 	constructor() {
 		super();
@@ -269,6 +272,47 @@ export class CustomGeometry extends THREE.BufferGeometry {
 	/**
 	 *  Update uvs buffer geometry attribute.
 	 */
+	pushLayerDir(dir: THREE.Vector3, vertexCount: number, depth: number) {
+		const start = this.b_vertices.length - vertexCount * 3;
+		for (let i = this.b_layerDirs.length; i < start; i++) {
+			this.b_layerDirs.push(0);
+		}
+		for (let i = 0; i < vertexCount; i++) {
+			this.b_layerDirs.push(dir.x, dir.y, dir.z);
+		}
+		this.layerDepth = depth;
+	}
+
+	flushLayerDirs() {
+		if (this.b_layerDirs.length > 0) {
+			for (let i = this.b_layerDirs.length, l = this.b_vertices.length; i < l; i++) {
+				this.b_layerDirs.push(0);
+			}
+			this.layerDirs = new Float32Array(this.b_layerDirs);
+		} else {
+			this.layerDirs = null;
+		}
+		this.b_layerDirs = [];
+	}
+
+	setLayerDepth(depth: number): boolean {
+		const delta = depth - this.layerDepth;
+		this.layerDepth = depth;
+		const dirs = this.layerDirs;
+		const attribute = this.getAttribute('position') as THREE.BufferAttribute;
+		if (delta === 0 || !dirs || !attribute) {
+			return false;
+		}
+		const array = attribute.array;
+		for (let i = 0, l = Math.min(array.length, dirs.length); i < l; i++) {
+			array[i] += delta * dirs[i];
+		}
+		attribute.needsUpdate = true;
+		this.boundingBox = null;
+		this.computeBoundingSphere();
+		return true;
+	}
+
 	updateUVs() {
 		this.setAttribute('uv', new THREE.Float32BufferAttribute(this.b_uvs, 2));
 		this.b_uvs = [];
@@ -278,6 +322,7 @@ export class CustomGeometry extends THREE.BufferGeometry {
 	 *  Update vertices, indices, and uvs buffer geometry attributes.
 	 */
 	updateAttributes() {
+		this.flushLayerDirs();
 		this.setAttribute('position', new THREE.Float32BufferAttribute(this.b_vertices, 3));
 		this.b_vertices = [];
 		this.setIndex(this.b_indices);
