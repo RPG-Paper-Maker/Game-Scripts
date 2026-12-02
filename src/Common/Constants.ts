@@ -22,6 +22,9 @@ export class Constants {
 	/** Base tile size in pixels. */
 	public static readonly BASIC_SQUARE_SIZE = 32;
 
+	/** Maximum number of assets (pictures, textures, shapes) loaded at the same time. */
+	public static readonly ASSETS_LOADING_CONCURRENCY = 8;
+
 	/** Small font size in pixels. */
 	public static readonly SMALL_FONT_SIZE = 12;
 

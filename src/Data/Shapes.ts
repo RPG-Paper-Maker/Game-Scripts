@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { CUSTOM_SHAPE_KIND, Paths, Platform } from '../Common';
+import { Constants, CUSTOM_SHAPE_KIND, Paths, Platform, Utils } from '../Common';
 import { Shape, ShapeJSON } from '../Model';
 import { Base } from './Base';
 
@@ -45,6 +45,7 @@ export class Shapes {
 	static async read(): Promise<void> {
 		const json = (await Platform.parseFileJSON(Paths.FILE_SHAPES)) as ShapesJSON;
 		this.list = new Map();
+		const shapes: Shape[] = [];
 		for (const jsonHash of json.list) {
 			const k = jsonHash.k;
 			const jsonList = jsonHash.v;
@@ -53,14 +54,21 @@ export class Shapes {
 				const id = jsonShape.id ?? 0;
 				const shape = new Shape(jsonShape);
 				shape.kind = k;
-				await shape.checkBase64();
-				if (k === CUSTOM_SHAPE_KIND.OBJ || k === CUSTOM_SHAPE_KIND.COLLISIONS || k === CUSTOM_SHAPE_KIND.GLTF) {
-					await shape.load();
-				}
 				list.set(id, shape);
+				shapes.push(shape);
 			}
 			this.list.set(k, list);
 		}
+		await Utils.forEachConcurrent(shapes, Constants.ASSETS_LOADING_CONCURRENCY, async (shape) => {
+			await shape.checkBase64();
+			if (
+				shape.kind === CUSTOM_SHAPE_KIND.OBJ ||
+				shape.kind === CUSTOM_SHAPE_KIND.COLLISIONS ||
+				shape.kind === CUSTOM_SHAPE_KIND.GLTF
+			) {
+				await shape.load();
+			}
+		});
 		if (!this.list.has(CUSTOM_SHAPE_KIND.GLTF)) {
 			this.list.set(CUSTOM_SHAPE_KIND.GLTF, new Map());
 		}

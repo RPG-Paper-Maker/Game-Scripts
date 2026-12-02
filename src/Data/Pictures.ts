@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { Data, Manager } from '..';
-import { Paths, PICTURE_KIND, Platform, TITLE_COMMAND_KIND } from '../Common';
+import { Constants, Paths, PICTURE_KIND, Platform, TITLE_COMMAND_KIND, Utils } from '../Common';
 import { Picture2D } from '../Core';
 import { Picture, PictureJSON } from '../Model';
 import { Base } from './Base';
@@ -68,14 +68,13 @@ export class Pictures {
 		const pictures = this.getListByKind(pictureKind);
 		const textures = new Map<number, THREE.MeshPhongMaterial>();
 		textures.set(0, Manager.GL.loadTextureEmpty());
-		for (const [id, picture] of pictures.entries()) {
-			if (picture) {
-				const path = picture.getPath();
-				textures.set(id, path ? await Manager.GL.loadTexture(path) : Manager.GL.loadTextureEmpty());
-			} else {
-				textures.set(id, Manager.GL.loadTextureEmpty());
-			}
+		for (const id of pictures.keys()) {
+			textures.set(id, null);
 		}
+		await Utils.forEachConcurrent(pictures.entries(), Constants.ASSETS_LOADING_CONCURRENCY, async ([id, picture]) => {
+			const path = picture?.getPath();
+			textures.set(id, path ? await Manager.GL.loadTexture(path) : Manager.GL.loadTextureEmpty());
+		});
 		this[texturesName] = textures;
 	}
 
@@ -128,6 +127,7 @@ export class Pictures {
 	private static async readSelected(selected?: Map<PICTURE_KIND, Set<number>>): Promise<void> {
 		const json = (await Platform.parseFileJSON(Paths.FILE_PICTURES)) as PicturesJSON;
 		const pictures = new Map<PICTURE_KIND, Map<number, Picture>>();
+		const toLoad: Picture[] = [];
 		for (const jsonHash of json.list) {
 			const k = jsonHash.k;
 			const jsonList = jsonHash.v;
@@ -140,19 +140,27 @@ export class Pictures {
 				if (selected && !selected.get(k)?.has(id)) {
 					continue;
 				}
+				const loaded = this.list?.get(k)?.get(id);
+				if (loaded?.picture) {
+					list.set(id, loaded);
+					continue;
+				}
 				const picture = new Picture(jsonPicture);
 				picture.kind = k;
-				await picture.checkBase64();
-				if (k !== PICTURE_KIND.NONE) {
-					await picture.load();
-					if (k === PICTURE_KIND.BARS) {
-						picture.checkBarBorder();
-					}
-				}
 				list.set(id, picture);
+				toLoad.push(picture);
 			}
 			pictures.set(k, list);
 		}
+		await Utils.forEachConcurrent(toLoad, Constants.ASSETS_LOADING_CONCURRENCY, async (picture) => {
+			await picture.checkBase64();
+			if (picture.kind !== PICTURE_KIND.NONE) {
+				await picture.load();
+				if (picture.kind === PICTURE_KIND.BARS) {
+					picture.checkBarBorder();
+				}
+			}
+		});
 		this.list = pictures;
 	}
 }

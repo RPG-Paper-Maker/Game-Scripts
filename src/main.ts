@@ -77,13 +77,17 @@ export class Main {
 
 	/** Load the game data deferred until after the title screen is available. */
 	static async loadGameData() {
-		await Data.Pictures.read();
-		await Data.Songs.read();
-		Data.Songs.preloadStartMap().catch(console.error);
-		await Data.Songs.preload();
-		await Manager.Songs.warmup();
-		await Data.Videos.read();
-		await Data.Shapes.read();
+		await Promise.all([
+			Data.Pictures.read(),
+			Data.Shapes.read(),
+			Data.Videos.read(),
+			(async () => {
+				await Data.Songs.read();
+				Data.Songs.preloadStartMap().catch(console.error);
+				await Data.Songs.preload();
+				await Manager.Songs.warmup();
+			})(),
+		]);
 		await Data.SpecialElements.read();
 		await Data.Tilesets.read();
 		await Data.Status.read();

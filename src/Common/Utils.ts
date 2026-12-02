@@ -224,4 +224,24 @@ export class Utils {
 	public static indexOfProp<T extends Record<string, unknown>>(array: T[], attr: keyof T, value: unknown): number {
 		return array.findIndex((item) => item[attr] === value);
 	}
+
+	/**
+	 * Run an async task on every item, with at most `limit` tasks running at the same time.
+	 * @param items - The items to process.
+	 * @param limit - The maximum number of tasks running concurrently.
+	 * @param task - The async task to run for each item.
+	 */
+	public static async forEachConcurrent<T>(
+		items: Iterable<T>,
+		limit: number,
+		task: (item: T) => Promise<void>,
+	): Promise<void> {
+		const iterator = items[Symbol.iterator]();
+		const worker = async () => {
+			for (let next = iterator.next(); !next.done; next = iterator.next()) {
+				await task(next.value);
+			}
+		};
+		await Promise.all(Array.from({ length: Math.max(1, limit) }, worker));
+	}
 }
