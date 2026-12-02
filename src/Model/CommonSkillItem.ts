@@ -242,8 +242,9 @@ class CommonSkillItem extends Icon {
 		}
 		// Skill cost
 		if (checkCost) {
+			const spent = new Map<string, number>();
 			for (const cost of this.costs) {
-				if (!cost.isPossible()) {
+				if (!cost.isPossible(spent)) {
 					return false;
 				}
 			}

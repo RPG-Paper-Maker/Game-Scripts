@@ -69,7 +69,7 @@ class ChangeAStatistic extends Base {
 		}
 
 		// Option
-		this.canAboveMax = !Utils.numberToBool(command[iterator.i++]);
+		this.canAboveMax = Utils.numberToBool(command[iterator.i++]);
 		this.isApplyToMax = Utils.numberToBool(command[iterator.i++]);
 	}
 
@@ -86,6 +86,7 @@ class ChangeAStatistic extends Base {
 		const isChangingExperience = Data.BattleSystems.idExpStatistic === statisticID;
 		const isChangingLevel = Data.BattleSystems.idLevelStatistic === statisticID;
 		const abr = this.isApplyToMax ? stat.getMaxAbbreviation() : stat.abbreviation;
+		const isCurrentBarValue = !stat.isFix && !this.isApplyToMax && !isChangingExperience;
 		let targets: Player[];
 		switch (this.selection) {
 			case 0:
@@ -129,8 +130,11 @@ class ChangeAStatistic extends Base {
 					);
 					break;
 			}
-			if (!this.canAboveMax) {
-				target[abr] = Math.max(target[stat.getMaxAbbreviation()], target[abr]);
+			if (isCurrentBarValue && !this.canAboveMax) {
+				target[abr] = Math.min(target[stat.getMaxAbbreviation()], target[abr]);
+			}
+			if (!stat.isFix && target[abr] < 0) {
+				target[abr] = 0;
 			}
 			after = target[abr];
 			if (!isChangingExperience && (isChangingLevel || stat.isFix || this.isApplyToMax)) {
@@ -150,6 +154,9 @@ class ChangeAStatistic extends Base {
 
 			// Recalculate stats
 			target.updateAllStatsValues();
+			if (isCurrentBarValue && this.canAboveMax) {
+				target[abr] = after;
+			}
 		}
 		return 1;
 	}

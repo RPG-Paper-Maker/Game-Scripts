@@ -106,7 +106,10 @@ export class Cost extends Base {
 		switch (this.kind) {
 			case DAMAGES_KIND.STAT: {
 				const stat = Data.BattleSystems.getStatistic(this.statisticID.getValue() as number);
-				user[stat.abbreviation] = Math.min(user[stat.abbreviation] - value, user[stat.getMaxAbbreviation()]);
+				user[stat.abbreviation] = Math.max(
+					0,
+					Math.min(user[stat.abbreviation] - value, user[stat.getMaxAbbreviation()]),
+				);
 				break;
 			}
 			case DAMAGES_KIND.CURRENCY:
@@ -120,24 +123,36 @@ export class Cost extends Base {
 
 	/**
 	 * Checks if the cost can be paid with the current resources.
+	 * @param spent - Total already required per resource by previous costs (updated in place).
 	 * @returns True if possible, false otherwise.
 	 */
-	isPossible(): boolean {
+	isPossible(spent?: Map<string, number>): boolean {
 		const user = Scene.Map.current.user?.player ?? Player.getTemporaryPlayer();
 		const target = Player.getTemporaryPlayer();
-		const value = this.getValue(user, target);
+		let value = this.getValue(user, target);
 		let currentValue = 0;
+		let key: string;
 		switch (this.kind) {
-			case DAMAGES_KIND.STAT:
-				currentValue =
-					user[Data.BattleSystems.getStatistic(this.statisticID.getValue() as number).abbreviation];
+			case DAMAGES_KIND.STAT: {
+				const id = this.statisticID.getValue() as number;
+				currentValue = user[Data.BattleSystems.getStatistic(id).abbreviation];
+				key = `s${id}`;
 				break;
-			case DAMAGES_KIND.CURRENCY:
-				currentValue = Game.current.getCurrency(this.currencyID.getValue() as number);
+			}
+			case DAMAGES_KIND.CURRENCY: {
+				const id = this.currencyID.getValue() as number;
+				currentValue = Game.current.getCurrency(id);
+				key = `c${id}`;
 				break;
+			}
 			case DAMAGES_KIND.VARIABLE:
 				currentValue = Game.current.getVariable(this.variableID);
+				key = `v${this.variableID}`;
 				break;
+		}
+		if (spent) {
+			value += spent.get(key) ?? 0;
+			spent.set(key, value);
 		}
 		return currentValue - value >= 0;
 	}

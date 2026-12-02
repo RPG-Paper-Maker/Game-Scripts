@@ -612,6 +612,13 @@ class BattleAnimation {
 	 *  End the action and go to the next step.
 	 */
 	public end() {
+		for (const group of this.battle.battlers) {
+			for (const battler of group) {
+				if (!battler.hidden) {
+					battler.updateDead(false);
+				}
+			}
+		}
 		if (this.battle.isWin()) {
 			this.battle.forcedActions = [];
 			this.battle.winning = true;
