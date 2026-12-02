@@ -735,21 +735,13 @@ class MoveObject extends Base {
 					? this.getHeroOrientation(object)
 					: currentState.moveHeroOrientation;
 			currentState.moveHeroOrientation = orientation;
+			if (orientation === ORIENTATION.NONE) {
+				return true;
+			}
 			if (opposite) {
 				orientation = EventCommand.MoveObject.oppositeOrientation(orientation);
 			}
-			switch (orientation) {
-				case ORIENTATION.SOUTH_WEST:
-					return this.moveSouthWest(currentState, object, parameters);
-				case ORIENTATION.SOUTH_EAST:
-					return this.moveSouthEast(currentState, object, parameters);
-				case ORIENTATION.NORTH_WEST:
-					return this.moveNorthWest(currentState, object, parameters);
-				case ORIENTATION.NORTH_EAST:
-					return this.moveNorthEast(currentState, object, parameters);
-				default:
-					return this.move(currentState, object, parameters, orientation);
-			}
+			return this.move(currentState, object, parameters, orientation);
 		}
 		return ORIENTATION.NONE;
 	}
@@ -1551,45 +1543,22 @@ class MoveObject extends Base {
 	 *  @returns {Orientation}
 	 */
 	getHeroOrientation(object: MapObject): ORIENTATION {
-		const xDif = object.position.x - Game.current.hero.position.x;
-		const zDif = object.position.z - Game.current.hero.position.z;
-		let orientationX = ORIENTATION.NONE;
-		let orientationZ = ORIENTATION.NONE;
-		if (xDif > 1) {
-			orientationX = ORIENTATION.WEST;
-		} else if (xDif < -1) {
-			orientationX = ORIENTATION.EAST;
+		const hero = Game.current.hero;
+		const xDif = object.position.x - hero.position.x;
+		const zDif = object.position.z - hero.position.z;
+		const xAbs = Math.abs(xDif);
+		const zAbs = Math.abs(zDif);
+		const threshold = 1 / Data.Systems.SQUARE_SIZE;
+		if (xAbs <= threshold && zAbs <= threshold) {
+			return ORIENTATION.NONE;
 		}
-		if (zDif > 1) {
-			orientationZ = ORIENTATION.NORTH;
-		} else if (zDif < -1) {
-			orientationZ = ORIENTATION.SOUTH;
+		const horizontal =
+			xAbs > zAbs ||
+			(xAbs === zAbs && (hero.orientationEye === ORIENTATION.WEST || hero.orientationEye === ORIENTATION.EAST));
+		if (horizontal) {
+			return xDif > 0 ? ORIENTATION.WEST : ORIENTATION.EAST;
 		}
-		switch (orientationX) {
-			case ORIENTATION.NONE: {
-				return orientationZ;
-			}
-			case ORIENTATION.WEST: {
-				switch (orientationZ) {
-					case ORIENTATION.NONE:
-						return ORIENTATION.WEST;
-					case ORIENTATION.NORTH:
-						return ORIENTATION.NORTH_WEST;
-					case ORIENTATION.SOUTH:
-						return ORIENTATION.SOUTH_WEST;
-				}
-			}
-			case ORIENTATION.EAST: {
-				switch (orientationZ) {
-					case ORIENTATION.NONE:
-						return ORIENTATION.EAST;
-					case ORIENTATION.NORTH:
-						return ORIENTATION.NORTH_EAST;
-					case ORIENTATION.SOUTH:
-						return ORIENTATION.SOUTH_EAST;
-				}
-			}
-		}
+		return zDif > 0 ? ORIENTATION.NORTH : ORIENTATION.SOUTH;
 	}
 
 	/**
