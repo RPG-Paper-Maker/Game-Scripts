@@ -23,6 +23,7 @@ class ShowText extends Base {
 	public static readonly DEFAULT_TYPEWRITER_INTERVAL = 30;
 	public static readonly DEFAULT_TYPEWRITER_VOLUME = 100;
 	public static readonly TYPEWRITER_SOUND_MIN_INTERVAL = 50;
+	public static readonly TYPEWRITER_PERIOD_DELAY_MULTIPLIER = 5;
 	public static readonly SILENT_CHARACTERS = /^[\s\p{P}]$/u;
 
 	public interlocutor: Model.DynamicValue;
@@ -110,13 +111,14 @@ class ShowText extends Base {
 		nameTagText.setFontSize(Utils.valueOrDefault(Data.Systems.dbOptions.v_tSize, Constants.DEFAULT_FONT_SIZE));
 		nameTagText.setText(this.interlocutor.getValue() as string);
 		const message = <Graphic.Message>this.windowMain.content;
-		message.visibleCharacters = Data.Systems.dbOptions.v_tTypewriter && message.getCharactersCount() > 0 ? 0 : -1;
+		message.visibleCharacters = Data.Systems.dbOptions.v_tTypewriter && message.getCharactersCount() > 0 ? 1 : -1;
 		return {
 			clicked: false,
 			frame: 0,
 			frameTick: 0,
 			frameDuration: 150,
 			typewriterTick: 0,
+			typewriterStarted: false,
 			typewriterSoundTick: ShowText.TYPEWRITER_SOUND_MIN_INTERVAL,
 		};
 	}
@@ -150,14 +152,22 @@ class ShowText extends Base {
 		);
 		currentState.typewriterTick += Manager.Stack.elapsedTime;
 		currentState.typewriterSoundTick += Manager.Stack.elapsedTime;
-		const previous = message.visibleCharacters;
+		const previous = currentState.typewriterStarted ? message.visibleCharacters : 0;
+		currentState.typewriterStarted = true;
 		if (interval === 0) {
 			message.visibleCharacters = -1;
 		} else {
-			const count = Math.floor(currentState.typewriterTick / interval);
-			if (count > 0) {
-				message.visibleCharacters += count;
-				currentState.typewriterTick -= count * interval;
+			const total = message.getCharactersCount();
+			while (message.visibleCharacters < total) {
+				const delay =
+					message.getCharacterAt(message.visibleCharacters - 1) === '.'
+						? interval * ShowText.TYPEWRITER_PERIOD_DELAY_MULTIPLIER
+						: interval;
+				if (currentState.typewriterTick < delay) {
+					break;
+				}
+				currentState.typewriterTick -= delay;
+				message.visibleCharacters++;
 			}
 		}
 		if (message.visibleCharacters !== previous) {
