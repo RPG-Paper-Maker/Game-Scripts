@@ -1386,7 +1386,7 @@ class Map extends Base {
 		const candidates: THREE.Object3D[] = [];
 		const clearanceCandidates: THREE.Object3D[] = [];
 		const meshSphere = new THREE.Sphere();
-		this.scene.updateMatrixWorld(true);
+		this.scene.updateMatrixWorld();
 		this.scene.traverse((object) => {
 			if (
 				!(object instanceof THREE.Mesh) ||
@@ -1491,8 +1491,11 @@ class Map extends Base {
 		}
 
 		// Update scene game (interpreters)
+		Manager.Profiler.begin('events');
 		this.mapProperties.startupObject.update();
 		super.update();
+		Manager.Profiler.end('events');
+		Manager.Profiler.count('interpreters', this.reactionInterpreters.length);
 
 		// If map changed or a new scene was pushed during interpreter update, stop processing
 		if (Scene.Map.current !== this || Manager.Stack.top !== this) {
@@ -1535,6 +1538,7 @@ class Map extends Base {
 		}
 
 		// Update the objects
+		Manager.Profiler.begin('objects');
 		if (Game.current !== null) {
 			this.updateObjectsSpatialHash();
 			Game.current.hero.update(angle);
@@ -1591,11 +1595,14 @@ class Map extends Base {
 			}
 		});
 
+		Manager.Profiler.end('objects');
+
 		this.updateWeather(false);
 		this.updateWeather();
 
 		// Update camera hiding
 		if (Game.current !== null && (Data.Systems.moveCameraOnBlockView.getValue() as number)) {
+			Manager.Profiler.begin('camHiding');
 			this.camera.forceNoHide = false;
 			const previousHidingDistance = this.camera.hidingDistance;
 			this.camera.hidingDistance = -1;
@@ -1640,6 +1647,7 @@ class Map extends Base {
 					}
 				}
 			}
+			Manager.Profiler.end('camHiding');
 		}
 
 		// Update portion
@@ -1920,10 +1928,16 @@ class Map extends Base {
 	 *  Draw the 3D scene.
 	 */
 	draw3D() {
+		Manager.Profiler.begin('lights');
 		this.limitObjectLightShadows();
+		Manager.Profiler.end('lights');
+		Manager.Profiler.begin('shadowTint');
 		Manager.ShadowTint.render(Manager.GL.renderer, this.scene, Manager.GL.SHADOW_ALPHA_THRESHOLD);
+		Manager.Profiler.end('shadowTint');
+		Manager.Profiler.begin('render');
 		Manager.GL.renderer.clear();
 		Manager.GL.renderer.render(this.scene, this.camera.getThreeCamera());
+		Manager.Profiler.end('render');
 	}
 
 	/**

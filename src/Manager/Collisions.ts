@@ -25,6 +25,13 @@ import {
 } from '../Core';
 import { Data, Manager, Model, Scene } from '../index';
 
+/** A static map element collision box, transformed once. */
+type CachedCollisionBox = {
+	box: THREE.Box3;
+	vertices: Float32Array;
+	normals: Float32Array;
+};
+
 /** @class
  *  The collisions manager.
  *  @static
@@ -70,6 +77,7 @@ class Collisions {
 	private static _pendingBBFlash: Array<{ scene: THREE.Scene; box: THREE.Mesh }> = [];
 	private static _unitBoxVertices: Float32Array = null;
 	private static _unitBoxNormals: Float32Array = null;
+	private static _collisionBoxCache = new WeakMap<number[], CachedCollisionBox>();
 
 	constructor() {
 		throw new Error('This is a static class');
@@ -373,33 +381,7 @@ class Collisions {
 	 *  @returns {boolean}
 	 */
 	static isOverlapping(minA: number, maxA: number, minB: number, maxB: number): boolean {
-		let minOverlap = null;
-		let maxOverlap = null;
-
-		// If B contain in A
-		if (minA <= minB && minB <= maxA) {
-			if (minOverlap === null || minB < minOverlap) {
-				minOverlap = minB;
-			}
-		}
-		if (minA <= maxB && maxB <= maxA) {
-			if (maxOverlap === null || maxB > minOverlap) {
-				maxOverlap = maxB;
-			}
-		}
-
-		// If A contain in B
-		if (minB <= minA && minA <= maxB) {
-			if (minOverlap === null || minA < minOverlap) {
-				minOverlap = minA;
-			}
-		}
-		if (minB <= maxA && maxA <= maxB) {
-			if (maxOverlap === null || maxA > minOverlap) {
-				maxOverlap = maxA;
-			}
-		}
-		return minOverlap !== null && maxOverlap !== null;
+		return minA <= maxB && minB <= maxA;
 	}
 
 	/**
@@ -434,6 +416,81 @@ class Collisions {
 	}
 
 	/**
+	 *  Check collision between an OBB and a cached static collision box.
+	 *  @static
+	 *  @param {Core.CustomGeometry} shapeA - The moving shape
+	 *  @param {CachedCollisionBox} shapeB - The static box
+	 *  @returns {boolean}
+	 */
+	static obbVSCachedBox(shapeA: CustomGeometry, shapeB: CachedCollisionBox): boolean {
+		if (!shapeA.boundingBox.intersectsBox(shapeB.box)) {
+			return false;
+		}
+		const verticesA = shapeA.getVertices();
+		const verticesB = shapeB.vertices;
+		const lA = verticesA.length;
+		const lB = verticesB.length;
+		return (
+			this.checkNormals(shapeA.getNormals(), verticesA, verticesB, lA, lB) &&
+			this.checkNormals(shapeB.normals, verticesA, verticesB, lA, lB)
+		);
+	}
+
+	/**
+	 *  Get the transformed box of a static sprite or object 3D collision, computed once.
+	 *  @static
+	 *  @param {number[]} boundingBox - The bounding box values
+	 *  @param {boolean} fix - Indicate if the sprite is fix or not
+	 *  @param {number[]} [center]
+	 *  @returns {CachedCollisionBox}
+	 */
+	static getCachedCollisionBox(boundingBox: number[], fix: boolean, center?: number[]): CachedCollisionBox {
+		let cached = this._collisionBoxCache.get(boundingBox);
+		if (cached === undefined) {
+			const box = fix ? this.BB_BOX : this.BB_ORIENTED_BOX;
+			if (fix) {
+				this.applyBoxSpriteTransforms(box, boundingBox, true, center);
+			} else {
+				this.applyOrientedBoxTransforms(box, boundingBox, center);
+			}
+			const geometry = box.geometry as CustomGeometry;
+			cached = {
+				box: geometry.boundingBox.clone(),
+				vertices: this.uniqueVectors(geometry.getVertices(), false),
+				normals: this.uniqueVectors(geometry.getNormals(), true),
+			};
+			this._collisionBoxCache.set(boundingBox, cached);
+		}
+		return cached;
+	}
+
+	/**
+	 *  Remove the duplicated vectors of a flat xyz list.
+	 *  @static
+	 *  @param {ArrayLike<number>} values - The xyz values
+	 *  @param {boolean} axis - Also remove the opposite vectors
+	 *  @returns {Float32Array}
+	 */
+	private static uniqueVectors(values: ArrayLike<number>, axis: boolean): Float32Array {
+		const result: number[] = [];
+		for (let i = 0, l = values.length; i < l; i += 3) {
+			const x = values[i];
+			const y = values[i + 1];
+			const z = values[i + 2];
+			let found = false;
+			for (let j = 0, m = result.length; j < m && !found; j += 3) {
+				found =
+					(result[j] === x && result[j + 1] === y && result[j + 2] === z) ||
+					(axis && result[j] === -x && result[j + 1] === -y && result[j + 2] === -z);
+			}
+			if (!found) {
+				result.push(x, y, z);
+			}
+		}
+		return new Float32Array(result);
+	}
+
+	/**
 	 *  Check the fnormals for OBB collision.
 	 *  @static
 	 *  @param {ArrayLike<number>} normals - The normals to check
@@ -452,6 +509,14 @@ class Collisions {
 	): boolean {
 		const sn = Collisions._scratchNormal;
 		for (let i = 0, l = normals.length; i < l; i += 3) {
+			if (
+				i > 0 &&
+				normals[i] === normals[i - 3] &&
+				normals[i + 1] === normals[i - 2] &&
+				normals[i + 2] === normals[i - 1]
+			) {
+				continue;
+			}
 			sn.set(normals[i], normals[i + 1], normals[i + 2]);
 			if (!this.overlapOnThisNormal(verticesA, verticesB, lA, lB, sn)) {
 				return false;
@@ -477,32 +542,34 @@ class Collisions {
 		lB: number,
 		normal: THREE.Vector3,
 	): boolean {
+		const nl = normal.length();
+		const nx = normal.x / nl;
+		const ny = normal.y / nl;
+		const nz = normal.z / nl;
+
 		// We test each vertex of A
-		let minA = null;
-		let maxA = null;
+		let minA = Infinity;
+		let maxA = -Infinity;
 		let i: number, buffer: number;
-		const sv = Collisions._scratchVertex;
 		for (i = 0; i < lA; i += 3) {
-			sv.set(verticesA[i], verticesA[i + 1], verticesA[i + 2]);
-			buffer = Mathf.orthogonalProjection(sv, normal);
-			if (minA === null || buffer < minA) {
+			buffer = verticesA[i] * nx + verticesA[i + 1] * ny + verticesA[i + 2] * nz;
+			if (buffer < minA) {
 				minA = buffer;
 			}
-			if (maxA === null || buffer > maxA) {
+			if (buffer > maxA) {
 				maxA = buffer;
 			}
 		}
 
 		// We test each vertex of B
-		let minB = null;
-		let maxB = null;
+		let minB = Infinity;
+		let maxB = -Infinity;
 		for (i = 0; i < lB; i += 3) {
-			sv.set(verticesB[i], verticesB[i + 1], verticesB[i + 2]);
-			buffer = Mathf.orthogonalProjection(sv, normal);
-			if (minB === null || buffer < minB) {
+			buffer = verticesB[i] * nx + verticesB[i + 1] * ny + verticesB[i + 2] * nz;
+			if (buffer < minB) {
 				minB = buffer;
 			}
-			if (maxB === null || buffer > maxB) {
+			if (buffer > maxB) {
 				maxB = buffer;
 			}
 		}
@@ -1155,6 +1222,12 @@ class Collisions {
 	): boolean {
 		if (boundingBox === null || object.currentBoundingBox === null) {
 			return false;
+		}
+		if (!Data.Systems.showBB) {
+			return this.obbVSCachedBox(
+				<CustomGeometry>object.currentBoundingBox.geometry,
+				this.getCachedCollisionBox(boundingBox, fix, center),
+			);
 		}
 		if (fix) {
 			const box = this.getBBBox();

@@ -262,6 +262,7 @@ class MapPortion {
 			this.staticFloorsMesh.receiveShadow = true;
 			this.staticFloorsMesh.castShadow = true;
 			Manager.GL.applyShadowMaterials(this.staticFloorsMesh, material);
+			MapPortion.freezeTransform(this.staticFloorsMesh);
 			Scene.Map.current.scene.add(this.staticFloorsMesh);
 		}
 
@@ -272,6 +273,7 @@ class MapPortion {
 						autotiles.mesh.receiveShadow = true;
 						autotiles.mesh.castShadow = true;
 						Manager.GL.applyShadowMaterials(autotiles.mesh, autotiles.bundle.material);
+						MapPortion.freezeTransform(autotiles.mesh);
 						Scene.Map.current.scene.add(autotiles.mesh);
 					}
 				}
@@ -362,6 +364,7 @@ class MapPortion {
 			this.staticSpritesMesh.receiveShadow = true;
 			this.staticSpritesMesh.castShadow = true;
 			Manager.GL.applyShadowMaterials(this.staticSpritesMesh, material);
+			MapPortion.freezeTransform(this.staticSpritesMesh);
 			Scene.Map.current.scene.add(this.staticSpritesMesh);
 		}
 		if (!faceGeometry.isEmpty()) {
@@ -372,8 +375,20 @@ class MapPortion {
 			this.faceSpritesMesh.castShadow = true;
 			this.faceSpritesMesh.receiveShadow = true;
 			Manager.GL.applyShadowMaterials(this.faceSpritesMesh, material);
+			MapPortion.freezeTransform(this.faceSpritesMesh);
 			Scene.Map.current.scene.add(this.faceSpritesMesh);
 		}
+	}
+
+	/**
+	 *  Compute the local matrices of a static object and its children once, three.js then skips them every frame.
+	 *  @param {THREE.Object3D} object - The static object
+	 */
+	static freezeTransform(object: THREE.Object3D) {
+		object.traverse((child) => {
+			child.updateMatrix();
+			child.matrixAutoUpdate = false;
+		});
 	}
 
 	updateLayerOffsets() {
@@ -464,6 +479,7 @@ class MapPortion {
 				mesh.layers.enable(1);
 				mesh.userData.staticCameraBlocker = true;
 				this.staticWallsList.push(mesh);
+				MapPortion.freezeTransform(mesh);
 				Scene.Map.current.scene.add(mesh);
 			}
 		}
@@ -527,6 +543,7 @@ class MapPortion {
 				Manager.GL.applyShadowMaterials(mountains.mesh, mountains.bundle.material);
 				mountains.mesh.layers.enable(1);
 				mountains.mesh.userData.staticCameraBlocker = true;
+				MapPortion.freezeTransform(mountains.mesh);
 				Scene.Map.current.scene.add(mountains.mesh);
 			}
 		}
@@ -591,6 +608,7 @@ class MapPortion {
 						});
 						clone.layers.enable(1);
 						this.staticObjects3DList.push(clone as unknown as THREE.Mesh);
+						MapPortion.freezeTransform(clone);
 						Scene.Map.current.scene.add(clone);
 					}
 					// Still register collision even though rendering uses the GLTF scene directly
@@ -671,6 +689,7 @@ class MapPortion {
 				Manager.GL.applyShadowMaterials(mesh, obj.material);
 				mesh.layers.enable(1);
 				mesh.userData.staticCameraBlocker = true;
+				MapPortion.freezeTransform(mesh);
 				Scene.Map.current.scene.add(mesh);
 			}
 		}

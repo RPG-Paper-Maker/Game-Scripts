@@ -119,10 +119,7 @@ export class Inputs {
 			if (!Main.loaded) {
 				return;
 			}
-			const dpr = window.devicePixelRatio;
-			if (!Data.Systems.antialias) {
-				Manager.GL.renderer.setPixelRatio(dpr);
-			}
+			Manager.GL.renderer.setPixelRatio(Manager.GL.getPixelRatio());
 			Data.Systems.resizeCanvases(window.innerWidth, window.innerHeight);
 		});
 	}

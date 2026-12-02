@@ -27,7 +27,7 @@ class Stack {
 	public static loadingDelay = 0;
 	public static elapsedTime = 0;
 	public static averageElapsedTime = 0;
-	public static lastUpdateTime = new Date().getTime();
+	public static lastUpdateTime = performance.now();
 	public static displayedPictures: [number, Picture2D][] = [];
 	public static shakeOffsetX: number = 0;
 	public static isInMainMenu: boolean = false;

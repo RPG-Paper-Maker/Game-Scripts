@@ -24,6 +24,8 @@ export class Main {
 	static clockFPS = new THREE.Timer();
 	static delta = 0;
 	static maxFPS: number = 60;
+	/** Seconds a display frame may arrive early and still count as a game frame (vsync jitter). */
+	static FRAME_TOLERANCE = 0.002;
 	static FPS: number = 0;
 	static loaded: boolean = false;
 	private static gameDataLoading: Promise<void> | null = null;
@@ -38,6 +40,7 @@ export class Main {
 		await Data.Settings.checkIsProtected();
 		await Manager.Plugins.load();
 		Inputs.initialize();
+		Manager.Profiler.initialize();
 		Manager.Stack.loadingDelay = 0;
 		Manager.Songs.initialize();
 		Manager.Stack.clearHUD();
@@ -139,18 +142,25 @@ export class Main {
 		requestAnimationFrame(Main.loop);
 		Main.clock.update();
 		Main.delta += Main.clock.getDelta();
-		if (Main.delta > 1 / Main.maxFPS) {
+		const frameDuration = 1 / Main.maxFPS;
+		if (Main.delta >= frameDuration - Main.FRAME_TOLERANCE) {
+			Manager.Profiler.beginFrame();
 			// Update if everything is loaded
 			if (Main.loaded) {
 				if (!Manager.Stack.isLoading()) {
+					Manager.Profiler.begin('update');
 					Manager.Stack.update();
+					Manager.Profiler.end('update');
 				}
+				Manager.Profiler.begin('draw3D');
 				Manager.Stack.draw3D();
+				Manager.Profiler.end('draw3D');
 			}
 			// Elapsed time
-			Manager.Stack.elapsedTime = new Date().getTime() - Manager.Stack.lastUpdateTime;
+			const now = performance.now();
+			Manager.Stack.elapsedTime = now - Manager.Stack.lastUpdateTime;
 			Manager.Stack.averageElapsedTime = (Manager.Stack.averageElapsedTime + Manager.Stack.elapsedTime) / 2;
-			Manager.Stack.lastUpdateTime = new Date().getTime();
+			Manager.Stack.lastUpdateTime = now;
 			Main.frames++;
 			Main.clockFPS.update();
 			Main.time += Main.clockFPS.getDelta();
@@ -159,9 +169,17 @@ export class Main {
 				Main.frames = 0;
 				Main.time = Main.time % 1;
 			}
-			Main.delta = Main.delta % (1 / Main.maxFPS);
+			Main.delta = Math.max(Main.delta - frameDuration, 0);
+			if (Main.delta > frameDuration) {
+				Main.delta = 0;
+			}
+			Manager.Profiler.begin('drawHUD');
+			Manager.Stack.drawHUD();
+			Manager.Profiler.end('drawHUD');
+			Manager.Profiler.endFrame();
+		} else {
+			Manager.Stack.drawHUD();
 		}
-		Manager.Stack.drawHUD();
 	}
 }
 

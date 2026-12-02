@@ -19,6 +19,7 @@ import { Mathf } from '../Common';
  *  @extends THREE.BufferGeometry
  */
 export class CustomGeometry extends THREE.BufferGeometry {
+	private static _scratchRotation = new THREE.Matrix4();
 	public b_vertices: number[] = [];
 	public b_indices: number[] = [];
 	public b_uvs: number[] = [];
@@ -165,22 +166,34 @@ export class CustomGeometry extends THREE.BufferGeometry {
 	 *  @param {THREE.Vector3} center
 	 */
 	rotateFromEuler(euler: THREE.Euler, center: THREE.Vector3) {
-		const vertices = this.getVertices();
-		const normals = this.getNormals();
-		const vertex = new THREE.Vector3();
-		const normal = new THREE.Vector3();
-		const b_normals: number[] = [];
-		for (let i = 0, l = vertices.length; i < l; i += 3) {
-			vertex.set(vertices[i], vertices[i + 1], vertices[i + 2]);
-			Mathf.rotateVertexEuler(vertex, center, euler);
-			this.b_vertices.push(vertex.x, vertex.y, vertex.z);
-			normal.set(normals[i], normals[i + 1], normals[i + 2]);
-			normal.applyEuler(euler);
-			b_normals.push(normal.x, normal.y, normal.z);
+		if (euler.x === 0 && euler.y === 0 && euler.z === 0) {
+			return;
 		}
-		this.setAttribute('position', new THREE.Float32BufferAttribute(this.b_vertices, 3));
-		this.b_vertices = [];
-		this.setAttribute('normal', new THREE.Float32BufferAttribute(b_normals, 3));
+		const e = CustomGeometry._scratchRotation.makeRotationFromEuler(euler).elements;
+		const position = this.getAttribute('position') as THREE.BufferAttribute;
+		const normal = this.getAttribute('normal') as THREE.BufferAttribute;
+		const vertices = position.array;
+		const normals = normal.array;
+		const cx = center.x;
+		const cy = center.y;
+		const cz = center.z;
+		let x: number, y: number, z: number;
+		for (let i = 0, l = vertices.length; i < l; i += 3) {
+			x = vertices[i] - cx;
+			y = vertices[i + 1] - cy;
+			z = vertices[i + 2] - cz;
+			vertices[i] = e[0] * x + e[4] * y + e[8] * z + cx;
+			vertices[i + 1] = e[1] * x + e[5] * y + e[9] * z + cy;
+			vertices[i + 2] = e[2] * x + e[6] * y + e[10] * z + cz;
+			x = normals[i];
+			y = normals[i + 1];
+			z = normals[i + 2];
+			normals[i] = e[0] * x + e[4] * y + e[8] * z;
+			normals[i + 1] = e[1] * x + e[5] * y + e[9] * z;
+			normals[i + 2] = e[2] * x + e[6] * y + e[10] * z;
+		}
+		position.needsUpdate = true;
+		normal.needsUpdate = true;
 	}
 
 	/**

@@ -45,6 +45,10 @@ class GL {
 	public static lightingTransitionID = 0;
 	private static skyTintRGB = { r: 1, g: 1, b: 1 };
 	private static clearColor = new THREE.Color();
+	/** Highest renderer pixel ratio, above it high DPI screens draw more pixels than visible. */
+	public static MAX_PIXEL_RATIO = 2;
+	/** 3D resolution multiplier (1 = full resolution). */
+	public static renderScale = 1;
 
 	constructor() {
 		throw new Error('This is a static class');
@@ -59,11 +63,18 @@ class GL {
 		this.renderer.autoClear = false;
 		this.renderer.setSize(ScreenResolution.CANVAS_WIDTH, ScreenResolution.CANVAS_HEIGHT, true);
 		this.renderer.shadowMap.enabled = true;
-		this.renderer.setPixelRatio(window.devicePixelRatio);
-		if (Data.Systems.antialias) {
-			this.renderer.setPixelRatio(2);
-		}
+		this.renderer.setPixelRatio(this.getPixelRatio());
 		document.body.appendChild(this.renderer.domElement);
+	}
+
+	/**
+	 *  Get the renderer pixel ratio: 2 with antialiasing, otherwise the screen pixel ratio, capped by
+	 *  MAX_PIXEL_RATIO and multiplied by renderScale.
+	 *  @static
+	 */
+	static getPixelRatio(): number {
+		const ratio = Data.Systems.antialias ? 2 : window.devicePixelRatio;
+		return Math.min(ratio, this.MAX_PIXEL_RATIO) * this.renderScale;
 	}
 
 	/**
