@@ -70,6 +70,7 @@ class Map extends Base {
 	public currentPortion: Portion;
 	public previousPortion: Portion;
 	public mapPortions: MapPortion[];
+	private portionsPrefetched = new globalThis.Map<string, { x: number; y: number; z: number; json: Promise<any> }>();
 	public textureTileset: THREE.MeshPhongMaterial;
 	public collisions: Rectangle[][][][];
 	public previousCameraPosition: THREE.Vector3;
@@ -98,6 +99,10 @@ class Map extends Base {
 	public overflowObjects3D: globalThis.Map<string, Set<string>> = new globalThis.Map();
 	/** Most object lights that cast shadows at once when Advanced shadows is off. */
 	public static MAX_OBJECT_LIGHT_SHADOWS = 6;
+	/** Squares the camera target must go past a portion border before the loaded portions follow it. */
+	public static PORTION_CHANGE_MARGIN = 2;
+	/** Portions read in the background around the loaded ones. */
+	public static PORTIONS_PREFETCH_RAY = 1;
 	/** A light that already casts counts as this much closer (squared distance), so shadows do not flicker. */
 	public static LIGHT_SHADOW_STICKINESS = 0.8;
 	/**
@@ -591,8 +596,26 @@ class Map extends Base {
 		if (!this.camera) {
 			return false;
 		}
+		const target = this.camera.targetPosition ?? this.camera.getThreeCamera().position;
 		this.previousPortion = this.currentPortion;
-		this.currentPortion = Portion.createFromVector3(this.camera.getThreeCamera().position);
+		const portion = Portion.createFromVector3(target);
+		if (this.previousPortion && Data.Systems.PORTIONS_RAY > 0) {
+			const margin = Scene.Map.PORTION_CHANGE_MARGIN;
+			const size = Constants.PORTION_SIZE;
+			const keep = (value: number, current: number, next: number) =>
+				Math.abs(next - current) === 1 &&
+				(next > current ? value < next * size + margin : value >= current * size - margin);
+			if (keep(target.x, this.previousPortion.x, portion.x)) {
+				portion.x = this.previousPortion.x;
+			}
+			if (keep(target.y, this.previousPortion.y, portion.y)) {
+				portion.y = this.previousPortion.y;
+			}
+			if (keep(target.z, this.previousPortion.z, portion.z)) {
+				portion.z = this.previousPortion.z;
+			}
+		}
+		this.currentPortion = portion;
 		if (!this.previousPortion) {
 			this.previousPortion = this.currentPortion;
 		}
@@ -605,127 +628,130 @@ class Map extends Base {
 	 *  values.
 	 */
 	async loadPortions(update: boolean = false) {
-		if (!update) {
-			this.mapPortions = new Array(this.getMapPortionTotalSize());
-		}
-		const offsetX = this.currentPortion.x - this.previousPortion.x;
-		const offsetY = this.currentPortion.y - this.previousPortion.y;
-		const offsetZ = this.currentPortion.z - this.previousPortion.z;
 		const limit = Data.Systems.PORTIONS_RAY;
-		let i: number, j: number, k: number;
+		const tasks: { realX: number; realY: number; realZ: number; x: number; y: number; z: number }[] = [];
 		if (!update) {
-			type Task = { realX: number; realY: number; realZ: number; x: number; y: number; z: number };
-			const tasks: Task[] = [];
-			for (i = -limit; i <= limit; i++) {
-				for (j = -limit; j <= limit; j++) {
-					for (k = -limit; k <= limit; k++) {
-						tasks.push({
-							realX: this.currentPortion.x + i,
-							realY: this.currentPortion.y + j,
-							realZ: this.currentPortion.z + k,
-							x: i,
-							y: j,
-							z: k,
-						});
-					}
-				}
-			}
-			const jsons = await Promise.all(tasks.map((t) => this.fetchPortionJSON(t.realX, t.realY, t.realZ)));
-			let lastYield = performance.now();
-			for (let n = 0; n < tasks.length; n++) {
-				await this.processPortionJSON(
-					tasks[n].realX,
-					tasks[n].realY,
-					tasks[n].realZ,
-					tasks[n].x,
-					tasks[n].y,
-					tasks[n].z,
-					jsons[n],
-				);
-				if (performance.now() - lastYield > 8) {
-					await new Promise((r) => setTimeout(r, 0));
-					lastYield = performance.now();
-				}
-			}
-			return;
-		}
+			this.mapPortions = new Array(this.getMapPortionTotalSize()).fill(null);
+			this.forEachPortionInRay(this.currentPortion, (i, j, k, x, y, z) => {
+				tasks.push({ realX: x, realY: y, realZ: z, x: i, y: j, z: k });
+			});
+		} else {
+			const offsetX = this.currentPortion.x - this.previousPortion.x;
+			const offsetY = this.currentPortion.y - this.previousPortion.y;
+			const offsetZ = this.currentPortion.z - this.previousPortion.z;
+			const inRay = (i: number, j: number, k: number) =>
+				i >= -limit && i <= limit && j >= -limit && j <= limit && k >= -limit && k <= limit;
+			const previousPortions = this.mapPortions;
+			this.mapPortions = new Array(previousPortions.length).fill(null);
 
-		// Make a temp copy for moving stuff correctly
-		const temp = new Array(this.mapPortions.length);
-		for (let idx = 0, l = this.mapPortions.length; idx < l; idx++) {
-			temp[idx] = this.mapPortions[idx];
-		}
+			// Move the portions still in the ray, remove the others
+			this.forEachPortionInRay(this.previousPortion, (i, j, k) => {
+				const mapPortion = previousPortions[this.getPortionIndex(i, j, k)];
+				if (!mapPortion) {
+					return;
+				}
+				if (inRay(i - offsetX, j - offsetY, k - offsetZ)) {
+					this.mapPortions[this.getPortionIndex(i - offsetX, j - offsetY, k - offsetZ)] = mapPortion;
+				} else {
+					mapPortion.cleanAll();
+				}
+			});
 
-		let x: number, y: number, z: number, oi: number, oj: number, ok: number;
-
-		// Remove existing portions
-		for (i = -limit; i <= limit; i++) {
-			for (j = -limit; j <= limit; j++) {
-				for (k = -limit; k <= limit; k++) {
-					oi = i - offsetX;
-					oj = j - offsetY;
-					ok = k - offsetZ;
-					// If with negative offset, out of ray boundaries, remove
-					if (oi < -limit || oi > limit || oj < -limit || oj > limit || ok < -limit || ok > limit) {
-						this.removePortion(i, j, k);
-					}
+			// Load the portions entering the ray
+			this.forEachPortionInRay(this.currentPortion, (i, j, k, x, y, z) => {
+				if (!inRay(i + offsetX, j + offsetY, k + offsetZ)) {
+					tasks.push({ realX: x, realY: y, realZ: z, x: i, y: j, z: k });
 				}
-			}
+			});
 		}
-		// Move (synchronous, must complete before loads so temp indices remain valid)
-		for (i = -limit; i <= limit; i++) {
-			for (j = -limit; j <= limit; j++) {
-				for (k = -limit; k <= limit; k++) {
-					oi = i - offsetX;
-					oj = j - offsetY;
-					ok = k - offsetZ;
-					// If with negative offset, in ray boundaries, move
-					if (oi >= -limit && oi <= limit && oj >= -limit && oj <= limit && ok >= -limit && ok <= limit) {
-						const previousIndex = this.getPortionIndex(i, j, k);
-						const newIndex = this.getPortionIndex(oi, oj, ok);
-						this.mapPortions[newIndex] = temp[previousIndex];
-					}
-				}
-			}
-		}
-		// Collect portions to load (their slots are disjoint from moved slots)
-		type LoadTask = { realX: number; realY: number; realZ: number; x: number; y: number; z: number };
-		const loadTasks: LoadTask[] = [];
-		for (i = -limit; i <= limit; i++) {
-			for (j = -limit; j <= limit; j++) {
-				for (k = -limit; k <= limit; k++) {
-					x = this.currentPortion.x + i;
-					y = this.currentPortion.y + j;
-					z = this.currentPortion.z + k;
-					oi = i + offsetX;
-					oj = j + offsetY;
-					ok = k + offsetZ;
-					// If with positive offset, out of ray boundaries, load
-					if (oi < -limit || oi > limit || oj < -limit || oj > limit || ok < -limit || ok > limit) {
-						loadTasks.push({ realX: x, realY: y, realZ: z, x: i, y: j, z: k });
-					}
-				}
-			}
-		}
-		const loadJsons = await Promise.all(loadTasks.map((t) => this.fetchPortionJSON(t.realX, t.realY, t.realZ)));
+		const jsons = await Promise.all(tasks.map((t) => this.fetchPortionJSON(t.realX, t.realY, t.realZ)));
 		let lastYield = performance.now();
-		for (let n = 0; n < loadTasks.length; n++) {
+		for (let n = 0; n < tasks.length; n++) {
 			await this.processPortionJSON(
-				loadTasks[n].realX,
-				loadTasks[n].realY,
-				loadTasks[n].realZ,
-				loadTasks[n].x,
-				loadTasks[n].y,
-				loadTasks[n].z,
-				loadJsons[n],
-				true,
+				tasks[n].realX,
+				tasks[n].realY,
+				tasks[n].realZ,
+				tasks[n].x,
+				tasks[n].y,
+				tasks[n].z,
+				jsons[n],
+				update,
 			);
 			if (performance.now() - lastYield > 8) {
 				await new Promise((r) => setTimeout(r, 0));
 				lastYield = performance.now();
 			}
 		}
-		this.loading = false;
+		this.prefetchPortions();
+		if (update) {
+			this.loading = false;
+		}
+	}
+
+	/**
+	 *  Call a callback for each portion of the ray around a center portion that is inside the map.
+	 *  @param {Portion} center - The global center portion
+	 *  @param {Function} callback - Called with the local (i, j, k) and global (x, y, z) portion
+	 */
+	forEachPortionInRay(
+		center: Portion,
+		callback: (i: number, j: number, k: number, x: number, y: number, z: number) => void,
+	) {
+		const limit = Data.Systems.PORTIONS_RAY;
+		const lx = Math.ceil(this.mapProperties.length / Constants.PORTION_SIZE);
+		const lz = Math.ceil(this.mapProperties.width / Constants.PORTION_SIZE);
+		const ld = Math.ceil(this.mapProperties.depth / Constants.PORTION_SIZE);
+		const lh = Math.ceil(this.mapProperties.height / Constants.PORTION_SIZE);
+		const minI = Math.max(-limit, -center.x);
+		const maxI = Math.min(limit, lx - 1 - center.x);
+		const minJ = Math.max(-limit, -ld - center.y);
+		const maxJ = Math.min(limit, lh - 1 - center.y);
+		const minK = Math.max(-limit, -center.z);
+		const maxK = Math.min(limit, lz - 1 - center.z);
+		for (let i = minI; i <= maxI; i++) {
+			for (let j = minJ; j <= maxJ; j++) {
+				for (let k = minK; k <= maxK; k++) {
+					callback(i, j, k, center.x + i, center.y + j, center.z + k);
+				}
+			}
+		}
+	}
+
+	/**
+	 *  Read in the background the files of the portions just outside the ray, so that they are ready when the
+	 *  current portion changes. Files farther away are forgotten.
+	 */
+	prefetchPortions() {
+		const limit = Data.Systems.PORTIONS_RAY;
+		const center = this.currentPortion;
+		const distance = (x: number, y: number, z: number) =>
+			Math.max(Math.abs(x - center.x), Math.abs(y - center.y), Math.abs(z - center.z));
+		for (const [key, entry] of this.portionsPrefetched) {
+			if (distance(entry.x, entry.y, entry.z) > limit + Scene.Map.PORTIONS_PREFETCH_RAY + 1) {
+				this.portionsPrefetched.delete(key);
+			}
+		}
+		const ray = limit + Scene.Map.PORTIONS_PREFETCH_RAY;
+		const lx = Math.ceil(this.mapProperties.length / Constants.PORTION_SIZE);
+		const lz = Math.ceil(this.mapProperties.width / Constants.PORTION_SIZE);
+		const ld = Math.ceil(this.mapProperties.depth / Constants.PORTION_SIZE);
+		const lh = Math.ceil(this.mapProperties.height / Constants.PORTION_SIZE);
+		for (let x = Math.max(0, center.x - ray); x <= Math.min(lx - 1, center.x + ray); x++) {
+			for (let y = Math.max(-ld, center.y - ray); y <= Math.min(lh - 1, center.y + ray); y++) {
+				for (let z = Math.max(0, center.z - ray); z <= Math.min(lz - 1, center.z + ray); z++) {
+					if (distance(x, y, z) <= limit) {
+						continue;
+					}
+					const portion = new Portion(x, y, z);
+					const key = portion.getFileName();
+					if (!this.portionsPrefetched.has(key)) {
+						const json = Platform.parseFileJSON(Paths.FILE_MAPS + this.mapFilename + '/' + key);
+						json.catch(() => {});
+						this.portionsPrefetched.set(key, { x, y, z, json });
+					}
+				}
+			}
+		}
 	}
 
 	/**
@@ -792,8 +818,13 @@ class Map extends Base {
 		const ld = Math.ceil(this.mapProperties.depth / Constants.PORTION_SIZE);
 		const lh = Math.ceil(this.mapProperties.height / Constants.PORTION_SIZE);
 		if (realX >= 0 && realX < lx && realY >= -ld && realY < lh && realZ >= 0 && realZ < lz) {
-			const portion = new Portion(realX, realY, realZ);
-			return Platform.parseFileJSON(Paths.FILE_MAPS + this.mapFilename + '/' + portion.getFileName());
+			const key = new Portion(realX, realY, realZ).getFileName();
+			const prefetched = this.portionsPrefetched.get(key);
+			if (prefetched) {
+				this.portionsPrefetched.delete(key);
+				return prefetched.json;
+			}
+			return Platform.parseFileJSON(Paths.FILE_MAPS + this.mapFilename + '/' + key);
 		}
 		return null;
 	}
@@ -1122,24 +1153,9 @@ class Map extends Base {
 	 *  Update portions according to a callback.
 	 */
 	updatePortions(base: object, callback: Function) {
-		const limit = Data.Systems.PORTIONS_RAY;
-		const lx = Math.ceil(this.mapProperties.length / Constants.PORTION_SIZE);
-		const lz = Math.ceil(this.mapProperties.width / Constants.PORTION_SIZE);
-		const ld = Math.ceil(this.mapProperties.depth / Constants.PORTION_SIZE);
-		const lh = Math.ceil(this.mapProperties.height / Constants.PORTION_SIZE);
-		let i: number, j: number, k: number, x: number, y: number, z: number;
-		for (i = -limit; i <= limit; i++) {
-			for (j = -limit; j <= limit; j++) {
-				for (k = -limit; k <= limit; k++) {
-					x = this.currentPortion.x + i;
-					y = this.currentPortion.y + j;
-					z = this.currentPortion.z + k;
-					if (x >= 0 && x < lx && y >= -ld && y < lh && z >= 0 && z < lz) {
-						callback.call(base, x, y, z, i, j, k);
-					}
-				}
-			}
-		}
+		this.forEachPortionInRay(this.currentPortion, (i, j, k, x, y, z) => {
+			callback.call(base, x, y, z, i, j, k);
+		});
 	}
 
 	updateLayerOffsets() {
