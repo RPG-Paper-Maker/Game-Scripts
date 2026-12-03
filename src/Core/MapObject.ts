@@ -2172,7 +2172,11 @@ class MapObject {
 		if (!hero || !hero.position || !this.position) {
 			return false;
 		}
-		return this.position.distanceToSquared(hero.position) > max * max;
+		if (this.position.distanceToSquared(hero.position) <= max * max) {
+			return false;
+		}
+		const map = Scene.Map.current;
+		return !map || !map.isInObjectsView(this.position);
 	}
 
 	/**

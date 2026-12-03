@@ -111,6 +111,10 @@ class Map extends Base {
 	private _lightCullMatrix = new THREE.Matrix4();
 	private _lightCullFrustum = new THREE.Frustum();
 	private _lightCullSphere = new THREE.Sphere();
+	public static OBJECTS_UPDATE_VIEW_MARGIN = 2;
+	private _objectsViewMatrix = new THREE.Matrix4();
+	private _objectsViewFrustum = new THREE.Frustum();
+	private _objectsViewSphere = new THREE.Sphere();
 	private _cameraDirection: THREE.Vector3 = new THREE.Vector3();
 	private heroTrail: Array<{ pos: THREE.Vector3; dist: number; orientation: ORIENTATION }> = [];
 	private heroTrailTotalDist: number = 0;
@@ -971,6 +975,19 @@ class Map extends Base {
 		this.landObjectsSpatialHashDirty = false;
 	}
 
+	updateObjectsViewFrustum() {
+		const camera = this.camera.getThreeCamera();
+		camera.updateMatrixWorld();
+		this._objectsViewMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+		this._objectsViewFrustum.setFromProjectionMatrix(this._objectsViewMatrix);
+	}
+
+	isInObjectsView(position: THREE.Vector3): boolean {
+		this._objectsViewSphere.center.copy(position);
+		this._objectsViewSphere.radius = Scene.Map.OBJECTS_UPDATE_VIEW_MARGIN;
+		return this._objectsViewFrustum.intersectsSphere(this._objectsViewSphere);
+	}
+
 	/**
 	 *  Get a map portion at local postions.
 	 *  @param {number} x - The local x portion
@@ -1553,6 +1570,7 @@ class Map extends Base {
 		// Update the objects
 		Manager.Profiler.begin('objects');
 		if (Game.current !== null) {
+			this.updateObjectsViewFrustum();
 			this.updateObjectsSpatialHash();
 			Game.current.hero.update(angle);
 			// Update caterpillar followers
