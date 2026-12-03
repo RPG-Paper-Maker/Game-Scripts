@@ -17,7 +17,7 @@ import { Manager } from '../index';
  *  @static
  */
 class Videos {
-	public static currentEndedHandler: EventListener;
+	public static currentEndedHandler: EventListener | null = null;
 	public static customLoopHandler: EventListener | null = null;
 	public static paused: boolean = false;
 	public static index: number = 0;
@@ -43,6 +43,9 @@ class Videos {
 		startMs: number = 0,
 		index: number = 0,
 	): Promise<boolean> {
+		if (!this.paused) {
+			this.finishEndedHandler();
+		}
 		if (this.index !== index) {
 			this.index = index;
 			Manager.Stack.requestPaintHUD = true;
@@ -141,11 +144,24 @@ class Videos {
 		Platform.canvasVideos.pause();
 		Platform.canvasVideos.src = '';
 		Platform.canvasVideos.loop = false;
-		this.removeEndedEventListener();
+		this.paused = false;
 		this.removeCustomLoopEventListener();
 		if (this.index !== 0) {
 			this.index = 0;
 			Manager.Stack.requestPaintHUD = true;
+		}
+		this.finishEndedHandler();
+	}
+
+	/**
+	 *  Remove the ended event listener and call it.
+	 */
+	static finishEndedHandler() {
+		const handler = this.currentEndedHandler;
+		this.removeEndedEventListener();
+		this.currentEndedHandler = null;
+		if (handler) {
+			handler(new Event('ended'));
 		}
 	}
 
