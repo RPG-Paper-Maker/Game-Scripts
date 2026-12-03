@@ -32,6 +32,15 @@ abstract class Base extends Bitmap {
 	update() {}
 
 	/**
+	 *  Get the height of the content measured during the last draw, used for
+	 *  scrolling inside window boxes (0 if not scrollable).
+	 *  @returns {number}
+	 */
+	getContentHeight(): number {
+		return 0;
+	}
+
+	/**
 	 *  Drawing the graphic.
 	 *  @param {number} x - The x position to draw graphic
 	 *  @param {number} y - The y position to draw graphic

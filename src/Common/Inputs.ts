@@ -50,6 +50,9 @@ export class Inputs {
 	/** Current Y coordinate of the mouse/touch. */
 	public static mouseY = -1;
 
+	/** Mouse wheel vertical delta (pixels) accumulated since the last frame. */
+	public static wheelDeltaY = 0;
+
 	/** Timestamp of last touch event, used to ignore synthetic mouse events on mobile. */
 	private static lastTouchTime = 0;
 
@@ -104,6 +107,7 @@ export class Inputs {
 		document.addEventListener('mousedown', this.onMouseDown.bind(this), false);
 		document.addEventListener('mouseup', this.onMouseUp.bind(this), false);
 		document.addEventListener('mousemove', this.onMouseMove.bind(this), false);
+		document.addEventListener('wheel', this.onWheel.bind(this), { passive: true });
 		document.addEventListener('touchstart', this.onTouchStart.bind(this), { passive: false });
 		document.addEventListener('touchend', this.onTouchEnd.bind(this), { passive: false });
 		document.addEventListener('touchmove', this.onTouchMove.bind(this), { passive: false });
@@ -228,6 +232,20 @@ export class Inputs {
 		this.mouseX = event.clientX;
 		this.mouseY = event.clientY;
 		Manager.Stack.onMouseMove(event.clientX, event.clientY);
+	}
+
+	/**
+	 * Handles `wheel` events:
+	 * - Accumulates the vertical delta in pixels, consumed by the next frame.
+	 */
+	private static onWheel(event: WheelEvent) {
+		if (!this.isReady() || !Data.Systems.isMouseControls) {
+			return;
+		}
+		this.mouseX = event.clientX;
+		this.mouseY = event.clientY;
+		const factor = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 40 : event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? 400 : 1;
+		this.wheelDeltaY += event.deltaY * factor;
 	}
 
 	/**

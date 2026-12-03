@@ -201,6 +201,7 @@ class MenuShop extends MenuBase {
 		);
 		const options = {
 			padding: WindowBox.HUGE_PADDING_BOX,
+			scrollable: true,
 		};
 		this.windowBoxInformation = new WindowBox(rect.x, rect.y, rect.width, rect.height, options);
 	}
@@ -640,6 +641,9 @@ class MenuShop extends MenuBase {
 		}
 		this.windowChoicesList.update();
 		this.spinBox.update();
+		if (this.step > 0 && this.windowChoicesList.listWindows.length > 0) {
+			this.windowBoxInformation.update();
+		}
 	}
 
 	/**

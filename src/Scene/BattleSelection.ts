@@ -614,6 +614,16 @@ class BattleSelection {
 		this.battle.windowChoicesBattleCommands.update();
 		this.battle.windowChoicesItems.update();
 		this.battle.windowChoicesSkills.update();
+		if (this.battle.subStep === 1) {
+			switch (this.battle.battleCommandKind) {
+				case EFFECT_SPECIAL_ACTION_KIND.OPEN_SKILLS:
+					this.battle.windowSkillDescription.update();
+					break;
+				case EFFECT_SPECIAL_ACTION_KIND.OPEN_ITEMS:
+					this.battle.windowItemDescription.update();
+					break;
+			}
+		}
 	}
 
 	/**

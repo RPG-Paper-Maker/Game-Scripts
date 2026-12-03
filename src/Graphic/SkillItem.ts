@@ -28,6 +28,7 @@ class SkillItem extends Base {
 	public graphicTarget: Graphic.Text;
 	public graphicEffects: Graphic.Text[];
 	public graphicCharacteristics: Graphic.Text[];
+	public contentHeight: number = 0;
 
 	constructor(system: Model.CommonSkillItem) {
 		super();
@@ -151,12 +152,21 @@ class SkillItem extends Base {
 			}
 			offsetY += graphicText.textHeight - graphicText.fontSize + ScreenResolution.getScreenY(Constants.MEDIUM_SPACE);
 		}
+		this.contentHeight = offsetY;
 		offsetY += ScreenResolution.getScreenY(Constants.LARGE_SPACE);
 		for (i = 0, l = this.graphicCharacteristics.length; i < l; i++) {
 			graphicText = this.graphicCharacteristics[i];
 			graphicText.draw(x, y + offsetY, w, 0);
 			offsetY += graphicText.textHeight - graphicText.fontSize + ScreenResolution.getScreenY(Constants.MEDIUM_SPACE);
+			this.contentHeight = offsetY;
 		}
+	}
+
+	/**
+	 *  @inheritdoc
+	 */
+	getContentHeight(): number {
+		return this.contentHeight;
 	}
 }
 

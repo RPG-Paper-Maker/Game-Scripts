@@ -243,6 +243,7 @@ class BattleInitialize {
 			Scene.Battle.WINDOW_DESCRIPTIONS_HEIGHT,
 			{
 				padding: WindowBox.HUGE_PADDING_BOX,
+				scrollable: true,
 			},
 		);
 		this.battle.windowChoicesItems = new WindowChoices(
@@ -262,6 +263,7 @@ class BattleInitialize {
 			Scene.Battle.WINDOW_DESCRIPTIONS_HEIGHT,
 			{
 				padding: WindowBox.HUGE_PADDING_BOX,
+				scrollable: true,
 			},
 		);
 	}

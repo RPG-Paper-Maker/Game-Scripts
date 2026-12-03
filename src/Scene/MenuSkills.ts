@@ -117,6 +117,7 @@ class MenuSkills extends Base {
 		);
 		const options = {
 			padding: WindowBox.HUGE_PADDING_BOX,
+			scrollable: true,
 		};
 		this.windowBoxInformation = new WindowBox(rect.x, rect.y, rect.width, rect.height, options);
 	}
@@ -277,6 +278,9 @@ class MenuSkills extends Base {
 		}
 		if (this.windowChoicesList.currentSelectedIndex !== -1) {
 			this.windowBoxUseSkill.update();
+		}
+		if (this.windowChoicesList.listWindows.length > 0) {
+			this.windowBoxInformation.update();
 		}
 	}
 

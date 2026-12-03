@@ -120,6 +120,7 @@ class MenuInventory extends Base {
 		);
 		const options = {
 			padding: WindowBox.HUGE_PADDING_BOX,
+			scrollable: true,
 		};
 		this.windowBoxInformation = new WindowBox(rect.x, rect.y, rect.width, rect.height, options);
 	}
@@ -341,6 +342,9 @@ class MenuInventory extends Base {
 		}
 		if (this.windowChoicesList.currentSelectedIndex !== -1) {
 			this.windowBoxUseItem.update();
+		}
+		if (this.windowChoicesList.listWindows.length > 0) {
+			this.windowBoxInformation.update();
 		}
 	}
 

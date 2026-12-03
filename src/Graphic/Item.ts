@@ -122,6 +122,13 @@ class Item extends Base {
 	draw(x: number, y: number, w: number, h: number) {
 		this.graphicInformations.draw(x, y, w, h);
 	}
+
+	/**
+	 *  @inheritdoc
+	 */
+	getContentHeight(): number {
+		return this.graphicInformations.getContentHeight();
+	}
 }
 
 export { Item };

@@ -9,8 +9,8 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { Platform, ScreenResolution, Utils } from '../Common';
-import { Data, Graphic } from '../index';
+import { Inputs, Platform, ScreenResolution, Utils } from '../Common';
+import { Data, Graphic, Manager } from '../index';
 import { Bitmap } from './Bitmap';
 import { Rectangle } from './Rectangle';
 
@@ -52,6 +52,25 @@ interface WindowBoxOptions {
 	 *  @memberof WindowBoxOption
 	 */
 	selected?: boolean;
+	/**
+	 *  If enabled, contents taller than the window can be scrolled (auto
+	 *  scroll, menu scroll keys and mouse wheel) and a scrollbar is drawn.
+	 *
+	 *  @type {boolean}
+	 *  @default false
+	 *  @memberof WindowBoxOption
+	 */
+	scrollable?: boolean;
+}
+
+/**
+ *  The auto scroll steps of a scrollable window box.
+ */
+enum AUTO_SCROLL_STEP {
+	WAIT_TOP,
+	SCROLL_DOWN,
+	WAIT_BOTTOM,
+	SCROLL_UP,
 }
 
 /**
@@ -74,6 +93,14 @@ class WindowBox extends Bitmap {
 	public static readonly SMALL_SLOT_WIDTH = 200;
 	public static readonly MEDIUM_SLOT_HEIGHT = 60;
 	public static readonly LARGE_SLOT_HEIGHT = 90;
+	public static AUTO_SCROLL_WAIT_TOP = 2000;
+	public static AUTO_SCROLL_WAIT_BOTTOM = 2000;
+	public static AUTO_SCROLL_SPEED = 25;
+	public static AUTO_SCROLL_UP_SPEED = 150;
+	public static KEY_SCROLL_SPEED = 300;
+	public static WHEEL_SCROLL_FACTOR = 0.5;
+	public static SCROLLBAR_WIDTH = 4;
+	public static SCROLLBAR_MIN_THUMB = 16;
 
 	public content: Graphic.Base;
 	public padding: number[];
@@ -84,6 +111,14 @@ class WindowBox extends Bitmap {
 	public bordersVisible: boolean;
 	public contentDimension: number[];
 	public windowDimension: number[];
+	public scrollable: boolean;
+	public scrollY: number = 0;
+	public scrollMax: number = 0;
+	public scrollContentHeight: number = 0;
+	public scrollContent: Graphic.Base = null;
+	public autoScrollStep: AUTO_SCROLL_STEP = AUTO_SCROLL_STEP.WAIT_TOP;
+	public autoScrollTime: number = 0;
+	public autoScrollDisabled: boolean = false;
 
 	/**
 	 *
@@ -100,6 +135,7 @@ class WindowBox extends Bitmap {
 		this.padding = Utils.valueOrDefault(options.padding, [0, 0, 0, 0]);
 		this.limitContent = Utils.valueOrDefault(options.limitContent, true);
 		this.selected = Utils.valueOrDefault(options.selected, false);
+		this.scrollable = Utils.valueOrDefault(options.scrollable, false);
 		this.updateDimensions();
 		this.bordersOpacity = 1;
 		this.backgroundOpacity = 1;
@@ -173,6 +209,144 @@ class WindowBox extends Bitmap {
 		if (this.content) {
 			this.content.update();
 		}
+		if (this.scrollable) {
+			this.updateScroll();
+		}
+	}
+
+	/**
+	 *  Reset the scroll to the top and restart the auto scroll.
+	 */
+	resetScroll() {
+		this.scrollY = 0;
+		this.autoScrollStep = AUTO_SCROLL_STEP.WAIT_TOP;
+		this.autoScrollTime = 0;
+		this.autoScrollDisabled = false;
+		Manager.Stack.requestPaintHUD = true;
+	}
+
+	/**
+	 *  Set the scroll position (clamped).
+	 *  @param {number} y - The scroll position in screen pixels
+	 */
+	setScrollY(y: number) {
+		y = Math.max(0, Math.min(this.scrollMax, y));
+		if (y !== this.scrollY) {
+			this.scrollY = y;
+			Manager.Stack.requestPaintHUD = true;
+		}
+	}
+
+	/**
+	 *  Get the screen y coordinates of the visible area of the content.
+	 *  @returns {[number, number]}
+	 */
+	getScrollClip(): [number, number] {
+		return [
+			ScreenResolution.getScreenY(this.oY + this.padding[1] / 3),
+			ScreenResolution.getScreenY(this.oY + this.oH - this.padding[3] / 3),
+		];
+	}
+
+	/**
+	 *  Update the scroll according to inputs or auto scroll.
+	 */
+	updateScroll() {
+		if (this.content !== this.scrollContent) {
+			this.scrollContent = this.content;
+			this.resetScroll();
+		}
+		if (this.scrollMax <= 0) {
+			return;
+		}
+		const elapsed = Manager.Stack.elapsedTime;
+
+		// Manual scroll
+		let delta = 0;
+		const direction =
+			(Data.Keyboards.isHeld(Data.Keyboards.menuControls.ScrollDown) ? 1 : 0) -
+			(Data.Keyboards.isHeld(Data.Keyboards.menuControls.ScrollUp) ? 1 : 0);
+		if (direction !== 0) {
+			delta += (direction * ScreenResolution.getScreenY(WindowBox.KEY_SCROLL_SPEED) * elapsed) / 1000;
+		}
+		if (Inputs.wheelDeltaY !== 0 && this.isInside(Inputs.mouseX, Inputs.mouseY)) {
+			delta += ScreenResolution.getScreenY(Inputs.wheelDeltaY * WindowBox.WHEEL_SCROLL_FACTOR);
+			Inputs.wheelDeltaY = 0;
+		}
+		if (delta !== 0) {
+			this.autoScrollDisabled = true;
+			this.setScrollY(this.scrollY + delta);
+			return;
+		}
+		if (this.autoScrollDisabled) {
+			return;
+		}
+
+		// Auto scroll
+		this.autoScrollTime += elapsed;
+		switch (this.autoScrollStep) {
+			case AUTO_SCROLL_STEP.WAIT_TOP:
+				if (this.autoScrollTime >= WindowBox.AUTO_SCROLL_WAIT_TOP) {
+					this.autoScrollStep = AUTO_SCROLL_STEP.SCROLL_DOWN;
+				}
+				break;
+			case AUTO_SCROLL_STEP.SCROLL_DOWN:
+				this.setScrollY(
+					this.scrollY + (ScreenResolution.getScreenY(WindowBox.AUTO_SCROLL_SPEED) * elapsed) / 1000,
+				);
+				if (this.scrollY >= this.scrollMax) {
+					this.autoScrollStep = AUTO_SCROLL_STEP.WAIT_BOTTOM;
+					this.autoScrollTime = 0;
+				}
+				break;
+			case AUTO_SCROLL_STEP.WAIT_BOTTOM:
+				if (this.autoScrollTime >= WindowBox.AUTO_SCROLL_WAIT_BOTTOM) {
+					this.autoScrollStep = AUTO_SCROLL_STEP.SCROLL_UP;
+				}
+				break;
+			case AUTO_SCROLL_STEP.SCROLL_UP:
+				this.setScrollY(
+					this.scrollY - (ScreenResolution.getScreenY(WindowBox.AUTO_SCROLL_UP_SPEED) * elapsed) / 1000,
+				);
+				if (this.scrollY <= 0) {
+					this.autoScrollStep = AUTO_SCROLL_STEP.WAIT_TOP;
+					this.autoScrollTime = 0;
+				}
+				break;
+		}
+	}
+
+	/**
+	 *  Update the maximum scroll after the content was drawn.
+	 */
+	updateScrollMax(contentY: number, clipBottom: number) {
+		this.scrollContentHeight = this.content.getContentHeight();
+		const max = Math.max(0, Math.round(this.scrollContentHeight - (clipBottom - contentY)));
+		if (max !== this.scrollMax) {
+			this.scrollMax = max;
+			this.scrollY = Math.min(this.scrollY, max);
+			Manager.Stack.requestPaintHUD = true;
+		}
+	}
+
+	/**
+	 *  Draw the scrollbar in the right padding.
+	 */
+	drawScrollbar(clipTop: number, clipBottom: number) {
+		const ctx = Platform.ctx;
+		const width = ScreenResolution.getScreenMinXY(WindowBox.SCROLLBAR_WIDTH);
+		const x = ScreenResolution.getScreenX(this.oX + this.oW - this.padding[2] / 2) - width / 2;
+		const trackHeight = clipBottom - clipTop;
+		const visible = trackHeight / (trackHeight + this.scrollMax);
+		const thumbHeight = Math.max(
+			ScreenResolution.getScreenMinXY(WindowBox.SCROLLBAR_MIN_THUMB),
+			trackHeight * visible,
+		);
+		const thumbY = clipTop + ((trackHeight - thumbHeight) * this.scrollY) / this.scrollMax;
+		ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+		ctx.fillRect(x, clipTop, width, trackHeight);
+		ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+		ctx.fillRect(x, thumbY, width, thumbHeight);
 	}
 
 	/**
@@ -202,7 +376,24 @@ class WindowBox extends Bitmap {
 		);
 
 		// Draw content
-		if (this.content) {
+		if (this.content && this.scrollable && !isChoice) {
+			const [clipTop, clipBottom] = this.getScrollClip();
+			Platform.ctx.save();
+			Platform.ctx.beginPath();
+			Platform.ctx.rect(contentDimension[0], clipTop, contentDimension[2], clipBottom - clipTop);
+			Platform.ctx.clip();
+			this.content.draw(
+				contentDimension[0],
+				contentDimension[1] - this.scrollY,
+				contentDimension[2],
+				contentDimension[3],
+			);
+			Platform.ctx.restore();
+			this.updateScrollMax(contentDimension[1], clipBottom);
+			if (this.scrollMax > 0) {
+				this.drawScrollbar(clipTop, clipBottom);
+			}
+		} else if (this.content) {
 			if (!isChoice && this.limitContent) {
 				Platform.ctx.save();
 				Platform.ctx.beginPath();

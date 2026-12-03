@@ -60,6 +60,13 @@ class Skill extends Base {
 		this.graphicInformations.draw(x, y, w, h, costOffset);
 		this.graphicCost.draw(x, y, w, 0);
 	}
+
+	/**
+	 *  @inheritdoc
+	 */
+	getContentHeight(): number {
+		return this.graphicInformations.getContentHeight();
+	}
 }
 
 export { Skill };

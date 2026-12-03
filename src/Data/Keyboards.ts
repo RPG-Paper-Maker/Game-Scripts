@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { Paths, Platform } from '../Common';
+import { Inputs, Paths, Platform } from '../Common';
 import { Graphic, Scene } from '../index';
 import { Keyboard, KeyboardJSON } from '../Model';
 import { Base } from './Base';
@@ -26,6 +26,8 @@ export interface MenuControls {
 	Down: Keyboard;
 	Left: Keyboard;
 	Right: Keyboard;
+	ScrollUp: Keyboard;
+	ScrollDown: Keyboard;
 }
 
 /**
@@ -39,6 +41,8 @@ export type KeyboardsJSON = {
 	d: number;
 	l: number;
 	r: number;
+	su: number;
+	sd: number;
 };
 
 /**
@@ -78,6 +82,18 @@ export class Keyboards {
 		if (!abr) return false;
 		for (const shortcuts of abr.sc) {
 			if (shortcuts.length === 1 && shortcuts[0].toUpperCase() === key.toUpperCase()) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Check if one of the shortcuts of a keyboard is currently held.
+	 */
+	static isHeld(abr: Keyboard): boolean {
+		for (const key of Inputs.keysPressed) {
+			if (this.isKeyEqual(key, abr)) {
 				return true;
 			}
 		}
@@ -135,6 +151,8 @@ export class Keyboards {
 			Down: this.get(json['d']),
 			Left: this.get(json['l']),
 			Right: this.get(json['r']),
+			ScrollUp: this.get(json.su),
+			ScrollDown: this.get(json.sd),
 		};
 	}
 }

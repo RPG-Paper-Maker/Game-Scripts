@@ -204,6 +204,7 @@ class Stack {
 			}
 		}
 		this.top.update();
+		Inputs.wheelDeltaY = 0;
 	}
 
 	/**
