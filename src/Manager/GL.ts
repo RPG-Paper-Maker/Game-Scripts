@@ -297,6 +297,7 @@ gl_FragColor.rgb = mix(
 			map: opts.texture,
 			side: opts.side,
 			transparent: true,
+			forceSinglePass: true,
 			alphaTest: 0.01,
 			opacity: opts.opacity,
 			shininess: 0,

@@ -32,6 +32,10 @@ void main() {
 	vViewPosition = - mvPosition.xyz;
 	#include <worldpos_vertex>
 	#include <envmap_vertex>
+	#ifdef DOUBLE_SIDED
+		if (dot(transformedNormal, isOrthographic ? vec3(0.0, 0.0, 1.0) : vViewPosition) < 0.0)
+			transformedNormal = -transformedNormal;
+	#endif
 	#include <shadowmap_vertex>
 	#include <fog_vertex>
 }

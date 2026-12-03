@@ -790,6 +790,7 @@ class ShadowTint {
 			};
 			glass.customProgramCacheKey = () => `${source.customProgramCacheKey()}|rpmGlass`;
 			glass.transparent = true;
+			glass.forceSinglePass = false;
 			glass.depthWrite = false;
 			this.glassMaterials.set(source, glass);
 			material = glass;

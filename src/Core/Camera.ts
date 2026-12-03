@@ -226,12 +226,15 @@ class Camera {
 		camera.position.y = this.targetPosition.y + this.getHeight();
 		camera.position.z = this.targetPosition.z - distance * Math.sin((this.horizontalAngle * Math.PI) / 180.0);
 		if (!this.isPerspective) {
-			const x = ScreenResolution.CANVAS_WIDTH * (distance / 1000);
-			const y = ScreenResolution.CANVAS_HEIGHT * (distance / 1000);
-			this.orthographicCamera.left = -x;
-			this.orthographicCamera.right = x;
-			this.orthographicCamera.top = y;
-			this.orthographicCamera.bottom = -y;
+			const x = ScreenResolution.CANVAS_WIDTH * (this.distance / 1000);
+			const y = ScreenResolution.CANVAS_HEIGHT * (this.distance / 1000);
+			if (this.orthographicCamera.right !== x || this.orthographicCamera.top !== y) {
+				this.orthographicCamera.left = -x;
+				this.orthographicCamera.right = x;
+				this.orthographicCamera.top = y;
+				this.orthographicCamera.bottom = -y;
+				this.orthographicCamera.updateProjectionMatrix();
+			}
 		}
 	}
 
