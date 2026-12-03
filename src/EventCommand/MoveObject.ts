@@ -1140,7 +1140,8 @@ class MoveObject extends Base {
 				Scene.Map.current.scene.traverse((child) => {
 					if (
 						child.userData.mapObjectID === object.id &&
-						!!child.userData.isCaterpillarFollower === object.isCaterpillarFollower
+						!!child.userData.isCaterpillarFollower === object.isCaterpillarFollower &&
+						!!child.userData.isHero === !!object.isHero
 					) {
 						toRemove.push(child);
 					}

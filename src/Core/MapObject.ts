@@ -452,18 +452,7 @@ class MapObject {
 				}
 			}
 			if (moved === null) {
-				if (Scene.Map.current.id === Data.Systems.ID_MAP_START_HERO && Game.current.hero.id === objectID) {
-					return {
-						object: Game.current.hero,
-						id: objectID,
-						kind: 1,
-						index: -1,
-						list: null,
-						datas: mapsData,
-					};
-				} else {
-					return null;
-				}
+				return null;
 			} else {
 				return {
 					object: moved,
@@ -509,18 +498,7 @@ class MapObject {
 		const mapPortion = new MapPortion(globalPortion);
 		const moved = mapPortion.getObjFromID(json, objectID);
 		if (moved === null) {
-			if (Scene.Map.current.id === Data.Systems.ID_MAP_START_HERO && Game.current.hero.id === objectID) {
-				return {
-					object: Game.current.hero,
-					id: objectID,
-					kind: 2,
-					index: -1,
-					list: null,
-					datas: mapsData,
-				};
-			} else {
-				return null;
-			}
+			return null;
 		} else {
 			return {
 				object: moved,
@@ -1141,6 +1119,7 @@ class MapObject {
 			this.mesh = new THREE.Mesh(geometry, material);
 			this.mesh.userData.mapObjectID = this.id;
 			this.mesh.userData.isCaterpillarFollower = this.isCaterpillarFollower;
+			this.mesh.userData.isHero = this.isHero;
 			if (isGltfNoTexture) {
 				this.mesh = null;
 			}
