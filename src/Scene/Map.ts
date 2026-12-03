@@ -105,12 +105,9 @@ class Map extends Base {
 	public static PORTIONS_PREFETCH_RAY = 1;
 	/** A light that already casts counts as this much closer (squared distance), so shadows do not flicker. */
 	public static LIGHT_SHADOW_STICKINESS = 0.8;
-	/**
-	 *  Dimmest light (1 = a white surface fully lit) that still gets a shadow. Brightness is estimated as
-	 *  intensity / (PI * distance^2), so the shadow range is sqrt(intensity / (PI * this)) squares
-	 *  (about 23 squares at intensity 50).
-	 */
 	public static LIGHT_SHADOW_MIN_BRIGHTNESS = 0.03;
+	public static LIGHT_SHADOW_PASSES_PER_FRAME = 12;
+	private lightShadowFrame = 0;
 	private _lightCullMatrix = new THREE.Matrix4();
 	private _lightCullFrustum = new THREE.Frustum();
 	private _lightCullSphere = new THREE.Sphere();
@@ -1914,6 +1911,9 @@ class Map extends Base {
 		camera.updateMatrixWorld();
 		this._lightCullMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
 		this._lightCullFrustum.setFromProjectionMatrix(this._lightCullMatrix);
+		const frame = ++this.lightShadowFrame;
+		const visible: (THREE.PointLight | THREE.SpotLight)[] = [];
+		let passes = 0;
 		for (const { light } of objectLights) {
 			if (!(light instanceof THREE.PointLight || light instanceof THREE.SpotLight)) {
 				continue;
@@ -1937,6 +1937,29 @@ class Map extends Base {
 				inView = this._lightCullFrustum.intersectsSphere(this._lightCullSphere);
 			}
 			light.shadow.autoUpdate = inView;
+			if (light.castShadow && inView) {
+				visible.push(light);
+				passes += light instanceof THREE.PointLight ? 6 : 1;
+			} else {
+				light.userData.shadowFrame = -1;
+			}
+		}
+		if (passes <= Scene.Map.LIGHT_SHADOW_PASSES_PER_FRAME) {
+			for (const light of visible) {
+				light.userData.shadowFrame = frame;
+			}
+			return;
+		}
+		visible.sort((a, b) => (a.userData.shadowFrame ?? -1) - (b.userData.shadowFrame ?? -1) || a.id - b.id);
+		let budget = Scene.Map.LIGHT_SHADOW_PASSES_PER_FRAME;
+		for (const light of visible) {
+			const cost = light instanceof THREE.PointLight ? 6 : 1;
+			light.shadow.autoUpdate = false;
+			if (light.userData.shadowFrame === -1 || light.userData.shadowFrame === undefined || cost <= budget) {
+				light.shadow.needsUpdate = true;
+				light.userData.shadowFrame = frame;
+				budget -= cost;
+			}
 		}
 	}
 
