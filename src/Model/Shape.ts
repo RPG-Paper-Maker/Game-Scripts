@@ -148,17 +148,29 @@ export class Shape extends Base {
 				t.push(new THREE.Vector2(parseFloat(result[1]), 1.0 - parseFloat(result[2])));
 			} else if ((result = facePattern.exec(line))) {
 				// ["f 1/1/1 2/2/2 3/3/3", " 1/1/1", "1", "1", "1", " 2/2/2", "2", "2", "2", " 3/3/3", "3", "3", "3", undefined, undefined, undefined, undefined]
-				const parts = line.split(' ');
-				for (let j = 1; j < parts.length - 2; j++) {
-					const arg1 = parts[1].split('/');
-					const arg2 = parts[1 + j].split('/');
-					const arg3 = parts[2 + j].split('/');
-					vertices.push(v[parseInt(arg1[0]) - 1]);
-					uvs.push(t[parseInt(arg1[1]) - 1]);
-					vertices.push(v[parseInt(arg2[0]) - 1]);
-					uvs.push(t[parseInt(arg2[1]) - 1]);
-					vertices.push(v[parseInt(arg3[0]) - 1]);
-					uvs.push(t[parseInt(arg3[1]) - 1]);
+				const resolve = <T>(list: T[], value: string | undefined): T | undefined => {
+					const index = parseInt(value ?? '');
+					if (isNaN(index)) {
+						return undefined;
+					}
+					return list[index < 0 ? list.length + index : index - 1];
+				};
+				const corners = line
+					.split(/\s+/)
+					.slice(1)
+					.map((arg) => {
+						const parts = arg.split('/');
+						return { vertex: resolve(v, parts[0]), uv: resolve(t, parts[1]) };
+					});
+				for (let j = 1; j < corners.length - 1; j++) {
+					const triangle = [corners[0], corners[j], corners[j + 1]];
+					if (triangle.some((corner) => !corner.vertex)) {
+						continue;
+					}
+					for (const corner of triangle) {
+						vertices.push(corner.vertex);
+						uvs.push(corner.uv ?? new THREE.Vector2(0, 0));
+					}
 				}
 			}
 		}
