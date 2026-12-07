@@ -37,6 +37,7 @@ export type MapPropertiesJSON = LocalizationJSON & {
 	cp: DynamicValueJSON;
 	isky: boolean;
 	isi: boolean;
+	sil?: boolean;
 	sky?: DynamicValueJSON;
 	ipid?: number;
 	sbid?: DynamicValueJSON;
@@ -81,6 +82,7 @@ export class MapProperties extends Localization {
 	public cameraProperties: CameraProperties;
 	public isBackgroundColor: boolean;
 	public isBackgroundImage: boolean;
+	public skyIgnoreLights: boolean;
 	public backgroundColorID: DynamicValue;
 	public backgroundColor: Color;
 	public backgroundImageID: number;
@@ -318,6 +320,7 @@ export class MapProperties extends Localization {
 		}
 		this.isBackgroundColor = kind === 0 ? true : json.isky;
 		this.isBackgroundImage = kind !== -1 ? false : json.isi;
+		this.skyIgnoreLights = Utils.valueOrDefault(json.sil, false);
 		if (this.isBackgroundColor) {
 			this.backgroundColorID =
 				datas.color === undefined ? new DynamicValue(json.sky) : DynamicValue.createNumber(datas.color);

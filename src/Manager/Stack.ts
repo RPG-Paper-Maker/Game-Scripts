@@ -31,6 +31,15 @@ class Stack {
 	public static displayedPictures: [number, Picture2D][] = [];
 	public static shakeOffsetX: number = 0;
 	public static isInMainMenu: boolean = false;
+	/** Duration in milliseconds of one frame for content designed per frame at 60 FPS (animations, battle camera, ...). */
+	public static readonly FRAME_DURATION = 1000 / 60;
+
+	/**
+	 *  The elapsed time of the current update, in frames of 60 FPS.
+	 */
+	static get elapsedFrames(): number {
+		return this.elapsedTime / this.FRAME_DURATION;
+	}
 
 	constructor() {
 		throw new Error('This is a static class');

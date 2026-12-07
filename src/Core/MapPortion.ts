@@ -49,6 +49,7 @@ class MapPortion {
 	public boundingBoxesSprites: StructMapElementCollision[][];
 	public boundingBoxesMountains: StructMapElementCollision[][];
 	public boundingBoxesObjects3D: StructMapElementCollision[][];
+	public overflowBoundingBoxes: Record<string, Map<string, StructMapElementCollision[][]>>;
 	public staticAutotilesList: Autotiles[][];
 	public staticMountainsList: Map<number, Mountains>;
 	public objectsList: MapObject[];
@@ -83,6 +84,11 @@ class MapPortion {
 			this.boundingBoxesMountains[i] = [];
 			this.boundingBoxesObjects3D[i] = [];
 		}
+		this.overflowBoundingBoxes = {
+			boundingBoxesSprites: new Map(),
+			boundingBoxesMountains: new Map(),
+			boundingBoxesObjects3D: new Map(),
+		};
 		this.staticAutotilesList = [];
 		this.staticMountainsList = new Map();
 		this.objectsList = [];
@@ -489,6 +495,7 @@ class MapPortion {
 					position,
 					true,
 					Scene.Map.current.overflowMountains,
+					this.overflowBoundingBoxes.boundingBoxesMountains,
 				);
 			}
 		}
@@ -578,6 +585,7 @@ class MapPortion {
 						position,
 						false,
 						Scene.Map.current.overflowObjects3D,
+						this.overflowBoundingBoxes.boundingBoxesObjects3D,
 					);
 					continue;
 				}
@@ -629,6 +637,7 @@ class MapPortion {
 						position,
 						false,
 						Scene.Map.current.overflowObjects3D,
+						this.overflowBoundingBoxes.boundingBoxesObjects3D,
 					);
 				}
 			}
@@ -842,6 +851,9 @@ class MapPortion {
 			this.boundingBoxesMountains[i] = [];
 			this.boundingBoxesObjects3D[i] = [];
 		}
+		for (const key in this.overflowBoundingBoxes) {
+			this.overflowBoundingBoxes[key].clear();
+		}
 	}
 
 	/**
@@ -948,8 +960,13 @@ class MapPortion {
 								continue;
 							}
 						}
-						this.boundingBoxesSprites[positionPlus.toIndex()].push(objCollision);
-						this.addOverflowCollision(Scene.Map.current.overflowSprites, positionPlus);
+						this.addCollision(
+							this.boundingBoxesSprites,
+							this.overflowBoundingBoxes.boundingBoxesSprites,
+							Scene.Map.current.overflowSprites,
+							positionPlus,
+							objCollision,
+						);
 					}
 				}
 			}
@@ -957,17 +974,20 @@ class MapPortion {
 	}
 
 	/** Update the collision sprite
-	 *  @param {Record<string, any>[]} boundingBoxes - The bounding boxes list to update
+	 *  @param {StructMapElementCollision[][]} boundingBoxes - The bounding boxes list to update
 	 *  @param {StructMapElementCollision[]} collisions - The collisions objects
 	 *  @param {Position} position - The json position of the sprite
 	 *  @param {boolean} side - Indicate if collision side
+	 *  @param {Map<string, Set<string>>} overflowMap - The portions overflowing to each portion
+	 *  @param {Map<string, StructMapElementCollision[][]>} overflowBoxes - The collisions overflowing to other portions
 	 */
 	updateCollision(
-		boundingBoxes: Record<string, any>[],
+		boundingBoxes: StructMapElementCollision[][],
 		collisions: StructMapElementCollision[],
 		position: Position,
 		side: boolean,
 		overflowMap: Map<string, Set<string>>,
+		overflowBoxes: Map<string, StructMapElementCollision[][]>,
 	) {
 		let i: number,
 			l: number,
@@ -1018,9 +1038,13 @@ class MapPortion {
 							} else {
 								objCollisionPlus = objCollision;
 							}
-							boundingBoxes[positionPlus.toIndex()].push(objCollisionPlus);
-							// Overflowing to another portion
-							this.addOverflowCollision(overflowMap, positionPlus);
+							this.addCollision(
+								boundingBoxes,
+								overflowBoxes,
+								overflowMap,
+								positionPlus,
+								objCollisionPlus,
+							);
 						}
 					}
 				}
@@ -1028,10 +1052,24 @@ class MapPortion {
 		}
 	}
 
-	addOverflowCollision(overflowMap: Map<string, Set<string>>, positionPlus: Position): void {
+	addCollision(
+		boundingBoxes: StructMapElementCollision[][],
+		overflowBoxes: Map<string, StructMapElementCollision[][]>,
+		overflowMap: Map<string, Set<string>>,
+		positionPlus: Position,
+		objCollision: StructMapElementCollision,
+	): void {
 		const globalPortion = positionPlus.getGlobalPortion();
-		if (!globalPortion.equals(this.portion)) {
+		if (globalPortion.equals(this.portion)) {
+			boundingBoxes[positionPlus.toIndex()].push(objCollision);
+		} else {
 			const key = globalPortion.toKey();
+			let boxes = overflowBoxes.get(key);
+			if (!boxes) {
+				boxes = [];
+				overflowBoxes.set(key, boxes);
+			}
+			(boxes[positionPlus.toIndex()] ??= []).push(objCollision);
 			let portions = overflowMap.get(key);
 			if (!portions) {
 				portions = new Set();

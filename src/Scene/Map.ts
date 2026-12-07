@@ -92,7 +92,6 @@ class Map extends Base {
 	public weatherRotationsPoint: THREE.Vector3[];
 	public sunLight: THREE.DirectionalLight;
 	public ambientLight: THREE.AmbientLight;
-	private _mapLightTotal = new THREE.Color();
 	private _currentLightTotal = new THREE.Color();
 	public overflowSprites: globalThis.Map<string, Set<string>> = new globalThis.Map();
 	public overflowMountains: globalThis.Map<string, Set<string>> = new globalThis.Map();
@@ -106,7 +105,7 @@ class Map extends Base {
 	/** A light that already casts counts as this much closer (squared distance), so shadows do not flicker. */
 	public static LIGHT_SHADOW_STICKINESS = 0.8;
 	public static LIGHT_SHADOW_MIN_BRIGHTNESS = 0.03;
-	public static LIGHT_SHADOW_PASSES_PER_FRAME = 12;
+	public static LIGHT_SHADOW_PASSES_PER_FRAME = 6;
 	private lightShadowFrame = 0;
 	private _lightCullMatrix = new THREE.Matrix4();
 	private _lightCullFrustum = new THREE.Frustum();
@@ -344,10 +343,8 @@ class Map extends Base {
 		const getFactor = (offset: number, time: number) =>
 			1 +
 			(offset / 100) * (time > 0 && offset !== 0 ? (1 - Math.cos((Math.PI * performance.now()) / time)) / 2 : 0);
-		const mapLight = this._mapLightTotal.setRGB(0, 0, 0);
 		const currentLight = this._currentLightTotal.setRGB(0, 0, 0);
 		if (properties.isSunLight && this.sunLight) {
-			const map = this.getMapLight(true);
 			const current = this.getCurrentLight(true);
 			const factor = getFactor(
 				properties.sunlightIntensityOffset.getValue() as number,
@@ -355,10 +352,8 @@ class Map extends Base {
 			);
 			this.sunLight.intensity = Math.max(0, current.intensity * factor);
 			this.sunLight.color.copy(current.color);
-			mapLight.add(map.color.multiplyScalar(map.intensity));
 			currentLight.add(current.color.multiplyScalar(current.intensity));
 		}
-		const map = this.getMapLight(false);
 		const current = this.getCurrentLight(false);
 		const factor = getFactor(
 			properties.ambientLightIntensityOffset.getValue() as number,
@@ -366,9 +361,8 @@ class Map extends Base {
 		);
 		this.ambientLight.intensity = Math.max(0, current.intensity * factor);
 		this.ambientLight.color.copy(current.color);
-		mapLight.add(map.color.multiplyScalar(map.intensity));
 		currentLight.add(current.color.multiplyScalar(current.intensity));
-		Manager.GL.updateLightingSky(mapLight, currentLight);
+		Manager.GL.updateLightingSky(currentLight, properties.isSunLight, properties.skyIgnoreLights);
 	}
 
 	/**
@@ -1354,6 +1348,7 @@ class Map extends Base {
 		const positionAttribute = points.geometry.getAttribute('position');
 		const yAxis = new THREE.Vector3(0, 1, 0);
 		const particlesNumber = Math.round(options.particlesNumber);
+		const frames = Manager.Stack.elapsedFrames;
 		points.geometry.drawRange.count = particlesNumber;
 		let y: number, v: THREE.Vector3;
 		for (let i = 0; i < particlesNumber; i++) {
@@ -1379,13 +1374,16 @@ class Map extends Base {
 				positionAttribute.getZ(i) - (Scene.Map.current.camera.target.position.z - points.position.z),
 			);
 			rotationsAngle[i] +=
-				((current ? this.addWeatherYRotation() : this.addPreviousWeatherYRotation()) * Math.PI) / 180;
-			v.applyAxisAngle(yAxis, rotationsAngle[i]);
+				(((current ? this.addWeatherYRotation() : this.addPreviousWeatherYRotation()) * Math.PI) / 180) *
+				frames;
+			v.applyAxisAngle(yAxis, rotationsAngle[i] * frames);
 			positionAttribute.setX(i, v.x);
 			positionAttribute.setZ(i, v.z);
 			velocities[i] +=
-				(current ? this.addWeatherVelocity() : this.addPreviousWeatherVelocity()) / Constants.BASIC_SQUARE_SIZE;
-			positionAttribute.setY(i, v.y + velocities[i]);
+				((current ? this.addWeatherVelocity() : this.addPreviousWeatherVelocity()) /
+					Constants.BASIC_SQUARE_SIZE) *
+				frames;
+			positionAttribute.setY(i, v.y + velocities[i] * frames);
 		}
 		positionAttribute.needsUpdate = true;
 		points.position.set(
@@ -1878,7 +1876,7 @@ class Map extends Base {
 	 */
 	limitObjectLightShadows() {
 		const shadowBudget = Math.max(0, Manager.GL.renderer.capabilities.maxTextures - 8);
-		const cameraPosition = this.camera.getThreeCamera().getWorldPosition(new THREE.Vector3());
+		const targetPosition = this.camera.targetPosition;
 		const lightPosition = new THREE.Vector3();
 		const objectLights: { light: THREE.Light; distance: number }[] = [];
 		let otherShadows = 0;
@@ -1901,7 +1899,7 @@ class Map extends Base {
 				distance:
 					object instanceof THREE.DirectionalLight
 						? -1
-						: object.getWorldPosition(lightPosition).distanceToSquared(cameraPosition) *
+						: object.getWorldPosition(lightPosition).distanceToSquared(targetPosition) *
 							(object.castShadow ? Scene.Map.LIGHT_SHADOW_STICKINESS : 1),
 			});
 		});

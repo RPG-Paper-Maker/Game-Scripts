@@ -10,7 +10,7 @@
 */
 
 import { Battler } from '.';
-import { Data, Model } from '..';
+import { Data, Manager, Model } from '..';
 import { ANIMATION_EFFECT_CONDITION_KIND, PICTURE_KIND } from '../Common';
 import { Picture2D } from './Picture2D';
 
@@ -22,6 +22,13 @@ export class Animation {
 	public picture: Picture2D;
 	public frame: number;
 	public loop: boolean;
+	/** Time in milliseconds not yet turned into frames. */
+	public tick: number;
+	/** Frames reached during the last update, for playing their sounds. */
+	public reachedFrames: number[] = [];
+
+	/** Maximum frames an update can advance, so a long freeze does not play many sounds at once. */
+	public static MAX_FRAMES_PER_UPDATE = 6;
 
 	constructor(id: number, loop: boolean = false) {
 		this.model = Data.Animations.get(id);
@@ -29,24 +36,37 @@ export class Animation {
 			this.picture = Data.Pictures.getPictureCopy(PICTURE_KIND.ANIMATIONS, this.model.pictureID);
 			this.frame = 0;
 			this.loop = loop;
+			this.tick = Manager.Stack.FRAME_DURATION;
 		}
 	}
 
 	/**
-	 *  Update frame.
+	 *  Update frame according to elapsed time, at 60 frames per second.
 	 */
 	update() {
-		this.frame++;
-		if (this.loop) {
-			this.frame %= this.model.maxFrameID;
+		this.reachedFrames.length = 0;
+		if (!this.model) {
+			return;
+		}
+		const duration = Manager.Stack.FRAME_DURATION;
+		this.tick = Math.min(this.tick + Manager.Stack.elapsedTime, duration * Animation.MAX_FRAMES_PER_UPDATE);
+		while (this.tick >= duration) {
+			this.tick -= duration;
+			this.frame++;
+			if (this.loop) {
+				this.frame %= this.model.maxFrameID;
+			}
+			this.reachedFrames.push(this.frame);
 		}
 	}
 
 	/**
-	 *  Draw the animation on top of battler.
+	 *  Play the sounds of the frames reached during the last update.
 	 */
 	playSounds(conditionKind: ANIMATION_EFFECT_CONDITION_KIND) {
-		this.model?.playSounds(this.frame, conditionKind);
+		for (const frame of this.reachedFrames) {
+			this.model?.playSounds(frame, conditionKind);
+		}
 	}
 
 	/**

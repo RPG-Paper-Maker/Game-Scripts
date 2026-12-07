@@ -785,10 +785,11 @@ class Battle extends Map {
 	 */
 	moveStandardCamera() {
 		if (Data.BattleSystems.cameraMoveInBattle && this.cameraON) {
+			const tick = this.cameraTick * Manager.Stack.elapsedFrames;
 			switch (this.cameraStep) {
 				case 0:
-					this.camera.distance -= this.cameraTick;
-					this.camera.targetOffset.x += this.cameraTick;
+					this.camera.distance -= tick;
+					this.camera.targetOffset.x += tick;
 					if (this.camera.distance <= this.cameraDistance - this.cameraOffset) {
 						this.camera.distance = this.cameraDistance - this.cameraOffset;
 						this.camera.targetOffset.x = this.cameraOffset;
@@ -796,15 +797,15 @@ class Battle extends Map {
 					}
 					break;
 				case 1:
-					this.camera.distance += this.cameraTick;
+					this.camera.distance += tick;
 					if (this.camera.distance >= this.cameraDistance + this.cameraOffset) {
 						this.camera.distance = this.cameraDistance + this.cameraOffset;
 						this.cameraStep = 2;
 					}
 					break;
 				case 2:
-					this.camera.distance -= this.cameraTick;
-					this.camera.targetOffset.x -= this.cameraTick;
+					this.camera.distance -= tick;
+					this.camera.targetOffset.x -= tick;
 					if (this.camera.distance <= this.cameraDistance - this.cameraOffset) {
 						this.camera.distance = this.cameraDistance - this.cameraOffset;
 						this.camera.targetOffset.x = -this.cameraOffset;
@@ -812,15 +813,15 @@ class Battle extends Map {
 					}
 					break;
 				case 3:
-					this.camera.distance += this.cameraTick;
+					this.camera.distance += tick;
 					if (this.camera.distance >= this.cameraDistance + this.cameraOffset) {
 						this.camera.distance = this.cameraDistance + this.cameraOffset;
 						this.cameraStep = 4;
 					}
 					break;
 				case 4:
-					this.camera.distance -= this.cameraTick;
-					this.camera.targetOffset.x += this.cameraTick;
+					this.camera.distance -= tick;
+					this.camera.targetOffset.x += tick;
 					if (this.camera.distance <= this.cameraDistance) {
 						this.camera.distance = this.cameraDistance;
 						this.camera.targetOffset.x = 0;

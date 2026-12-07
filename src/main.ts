@@ -9,7 +9,6 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import * as THREE from 'three';
 import { Inputs, Platform } from './Common';
 import { Data, Manager } from './index';
 
@@ -20,17 +19,12 @@ import { Data, Manager } from './index';
  * @class Main
  */
 export class Main {
-	static clock = new THREE.Timer();
-	static clockFPS = new THREE.Timer();
-	static delta = 0;
-	static maxFPS: number = 60;
-	/** Seconds a display frame may arrive early and still count as a game frame (vsync jitter). */
-	static FRAME_TOLERANCE = 0.002;
 	static FPS: number = 0;
 	static loaded: boolean = false;
 	private static gameDataLoading: Promise<void> | null = null;
 	static frames: number = 0;
-	static time: number = 0;
+	/** Timestamp of the start of the current FPS counting window. */
+	static timeFPS: number = 0;
 
 	constructor() {
 		throw new Error('This is a static class');
@@ -138,48 +132,34 @@ export class Main {
 	/**
 	 *  Main loop of the game.
 	 */
-	static loop() {
+	static loop(timestamp: number) {
 		requestAnimationFrame(Main.loop);
-		Main.clock.update();
-		Main.delta += Main.clock.getDelta();
-		const frameDuration = 1 / Main.maxFPS;
-		if (Main.delta >= frameDuration - Main.FRAME_TOLERANCE) {
-			Manager.Profiler.beginFrame();
-			// Update if everything is loaded
-			if (Main.loaded) {
-				if (!Manager.Stack.isLoading()) {
-					Manager.Profiler.begin('update');
-					Manager.Stack.update();
-					Manager.Profiler.end('update');
-				}
-				Manager.Profiler.begin('draw3D');
-				Manager.Stack.draw3D();
-				Manager.Profiler.end('draw3D');
+		// Elapsed time
+		Manager.Stack.elapsedTime = Math.max(timestamp - Manager.Stack.lastUpdateTime, 0);
+		Manager.Stack.averageElapsedTime = (Manager.Stack.averageElapsedTime + Manager.Stack.elapsedTime) / 2;
+		Manager.Stack.lastUpdateTime = timestamp;
+		Manager.Profiler.beginFrame();
+		// Update if everything is loaded
+		if (Main.loaded) {
+			if (!Manager.Stack.isLoading()) {
+				Manager.Profiler.begin('update');
+				Manager.Stack.update();
+				Manager.Profiler.end('update');
 			}
-			// Elapsed time
-			const now = performance.now();
-			Manager.Stack.elapsedTime = now - Manager.Stack.lastUpdateTime;
-			Manager.Stack.averageElapsedTime = (Manager.Stack.averageElapsedTime + Manager.Stack.elapsedTime) / 2;
-			Manager.Stack.lastUpdateTime = now;
-			Main.frames++;
-			Main.clockFPS.update();
-			Main.time += Main.clockFPS.getDelta();
-			if (Main.time >= 1) {
-				Main.FPS = Main.frames;
-				Main.frames = 0;
-				Main.time = Main.time % 1;
-			}
-			Main.delta = Math.max(Main.delta - frameDuration, 0);
-			if (Main.delta > frameDuration) {
-				Main.delta = 0;
-			}
-			Manager.Profiler.begin('drawHUD');
-			Manager.Stack.drawHUD();
-			Manager.Profiler.end('drawHUD');
-			Manager.Profiler.endFrame();
-		} else {
-			Manager.Stack.drawHUD();
+			Manager.Profiler.begin('draw3D');
+			Manager.Stack.draw3D();
+			Manager.Profiler.end('draw3D');
 		}
+		Main.frames++;
+		if (timestamp - Main.timeFPS >= 1000) {
+			Main.FPS = Math.round((Main.frames * 1000) / (timestamp - Main.timeFPS));
+			Main.frames = 0;
+			Main.timeFPS = timestamp;
+		}
+		Manager.Profiler.begin('drawHUD');
+		Manager.Stack.drawHUD();
+		Manager.Profiler.end('drawHUD');
+		Manager.Profiler.endFrame();
 	}
 }
 

@@ -1247,7 +1247,8 @@ class Collisions {
 		overflow: Map<string, Set<string>>,
 	): StructMapElementCollision[] {
 		const base: StructMapElementCollision[] = mapPortion[boundingBoxPropertyName][jpositionAfter.toIndex()] ?? [];
-		const overflowPortions = overflow.get(jpositionAfter.getGlobalPortionKey());
+		const portionKey = jpositionAfter.getGlobalPortionKey();
+		const overflowPortions = overflow.get(portionKey);
 		if (!overflowPortions || overflowPortions.size === 0) {
 			return base;
 		}
@@ -1265,7 +1266,10 @@ class Collisions {
 			osp.z = +key.slice(s2 + 1) - ocp.z;
 			const overflowMapPortion = Scene.Map.current.getMapPortion(osp.x, osp.y, osp.z);
 			if (overflowMapPortion) {
-				const extra = overflowMapPortion[boundingBoxPropertyName][jpositionAfter.toIndex()];
+				const extra =
+					overflowMapPortion.overflowBoundingBoxes[boundingBoxPropertyName].get(portionKey)?.[
+						jpositionAfter.toIndex()
+					];
 				if (extra) for (let i = 0, l = extra.length; i < l; i++) list.push(extra[i]);
 			}
 		}

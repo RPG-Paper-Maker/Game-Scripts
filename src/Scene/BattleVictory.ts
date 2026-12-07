@@ -461,7 +461,7 @@ class BattleVictory {
 				// Transition fade
 				if (this.battle.transitionEnd === 1) {
 					if (!this.battle.transitionColor) {
-						this.battle.transitionColorAlpha += Scene.Battle.TRANSITION_COLOR_VALUE;
+						this.battle.transitionColorAlpha += Scene.Battle.TRANSITION_COLOR_VALUE * Manager.Stack.elapsedFrames;
 						if (this.battle.transitionColorAlpha >= 1) {
 							this.battle.transitionColorAlpha = 1;
 							this.battle.transitionColor = true;
@@ -479,7 +479,7 @@ class BattleVictory {
 						}
 					}
 					if (this.battle.transitionColorAlpha > 0) {
-						this.battle.transitionColorAlpha -= Scene.Battle.TRANSITION_COLOR_VALUE;
+						this.battle.transitionColorAlpha -= Scene.Battle.TRANSITION_COLOR_VALUE * Manager.Stack.elapsedFrames;
 						if (this.battle.transitionColorAlpha <= 0) {
 							this.battle.transitionColorAlpha = 0;
 						}

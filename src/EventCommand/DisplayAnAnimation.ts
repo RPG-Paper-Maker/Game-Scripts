@@ -88,8 +88,8 @@ class DisplayAnAnimation extends Base {
 					currentState.object.position,
 					Scene.Map.current.camera.getThreeCamera(),
 				);
-				currentState.animation.playSounds(ANIMATION_EFFECT_CONDITION_KIND.NONE);
 				currentState.animation.update();
+				currentState.animation.playSounds(ANIMATION_EFFECT_CONDITION_KIND.NONE);
 				Manager.Stack.requestPaintHUD = true;
 				return currentState.animation.frame > currentState.frameMax ? 1 : 0;
 			}

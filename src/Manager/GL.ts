@@ -383,18 +383,19 @@ gl_FragColor.rgb = mix(
 	}
 
 	/**
-	 *  Update the sky tint from the ratio between the current lights and the
-	 *  map properties lights (colors multiplied by intensities).
+	 *  Update the sky tint from the ratio between the current lights (colors multiplied by intensities)
+	 *  and the default map lights.
 	 *  @static
-	 *  @param {THREE.Color} mapLight
 	 *  @param {THREE.Color} currentLight
+	 *  @param {boolean} isSunLight - Indicate if the map has a sunlight
+	 *  @param {boolean} ignoreLights - Indicate if the sky ignores the lights
 	 */
-	static updateLightingSky(mapLight: THREE.Color, currentLight: THREE.Color) {
-		this.lightingSky.setRGB(
-			mapLight.r > 0 ? currentLight.r / mapLight.r : 1,
-			mapLight.g > 0 ? currentLight.g / mapLight.g : 1,
-			mapLight.b > 0 ? currentLight.b / mapLight.b : 1,
-		);
+	static updateLightingSky(currentLight: THREE.Color, isSunLight: boolean, ignoreLights: boolean) {
+		if (ignoreLights) {
+			this.lightingSky.setRGB(1, 1, 1);
+		} else {
+			this.lightingSky.copy(currentLight).multiplyScalar(1 / (isSunLight ? 2 + Math.PI - 14 / 9 : Math.PI));
+		}
 	}
 
 	/**

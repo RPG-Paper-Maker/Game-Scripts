@@ -61,6 +61,9 @@ class MapObject {
 	public static MAX_MOVE_SUBSTEPS = 4;
 	public static MAX_MOVE_UPDATE_DISTANCE = 32;
 	private static EMPTY_PARAMETERS: Map<number, Model.DynamicValue> = new Map();
+	private static SHADOW_LIGHT_POSITION = new THREE.Vector3();
+	private static SHADOW_PLANE_POSITION = new THREE.Vector3();
+	private static SHADOW_PLANE_NORMAL = new THREE.Vector3();
 
 	public id: number;
 	public modelID: number = null;
@@ -1141,6 +1144,19 @@ class MapObject {
 			if (this.mesh !== null) {
 				this.mesh.receiveShadow = true;
 				this.mesh.castShadow = true;
+				if (
+					this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX ||
+					this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FACE
+				) {
+					this.mesh.onBeforeShadow = (_renderer, _object, _camera, shadowCamera, geometry) => {
+						if (this.isOwnLightInSpritePlane(shadowCamera)) {
+							geometry.drawRange.count = 0;
+						}
+					};
+					this.mesh.onAfterShadow = (_renderer, _object, _camera, _shadowCamera, geometry) => {
+						geometry.drawRange.count = Infinity;
+					};
+				}
 				if (
 					!this.isHero &&
 					(this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.OBJECT_3D ||
@@ -2453,6 +2469,25 @@ class MapObject {
 		if (this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FACE) {
 			this.mesh.rotation.y = angle;
 		}
+	}
+
+	/**
+	 *  Check if the shadow camera belongs to one of this object's point lights placed in its sprite plane.
+	 *  @param {THREE.Camera} shadowCamera - The shadow camera being rendered
+	 *  @returns {boolean}
+	 */
+	isOwnLightInSpritePlane(shadowCamera: THREE.Camera): boolean {
+		for (const { light } of this.objectLights) {
+			if (light instanceof THREE.PointLight && light.shadow.camera === shadowCamera) {
+				const matrix = this.mesh.matrixWorld;
+				const offset = MapObject.SHADOW_LIGHT_POSITION.setFromMatrixPosition(light.matrixWorld).sub(
+					MapObject.SHADOW_PLANE_POSITION.setFromMatrixPosition(matrix),
+				);
+				const normal = MapObject.SHADOW_PLANE_NORMAL.setFromMatrixColumn(matrix, 2).normalize();
+				return Math.abs(offset.dot(normal)) < 1 / Data.Systems.SQUARE_SIZE;
+			}
+		}
+		return false;
 	}
 
 	/**
