@@ -85,6 +85,12 @@ class BattleEnemyAttack {
 		// Define targets
 		this.defineTargets();
 
+		if (this.battle.action === this.battle.actionDoNothing) {
+			this.battle.changeStep(BATTLE_STEP.ANIMATION);
+			this.battle.battleAnimation.update();
+			return;
+		}
+
 		this.battle.time = new Date().getTime();
 		this.battle.timeEnemyAttack = new Date().getTime();
 	}
