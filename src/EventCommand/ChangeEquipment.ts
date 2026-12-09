@@ -81,6 +81,12 @@ class ChangeEquipment extends Base {
 				}
 				item = new Item(kind, weaponArmorID, 0);
 			}
+			if (!item.system.getType().equipments[equipmentID] || !target.canEquipWeaponArmor(item, false)) {
+				console.warn(
+					`Change equipment: ${target.name} cannot equip "${item.system.name()}" in equipment slot ${equipmentID} (forbidden)`,
+				);
+				continue;
+			}
 			const previousEquip = target.equip[equipmentID];
 			if (previousEquip !== null && previousEquip.system.id !== weaponArmorID) {
 				previousEquip.add(1);

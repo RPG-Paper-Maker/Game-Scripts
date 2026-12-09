@@ -1271,9 +1271,10 @@ class Player {
 	/**
 	 *  Check if player can equip this weapon or armor.
 	 *  @param {Core.Item} weaponArmor
+	 *  @param {boolean} [checkChange=true] - Indicate if the allow/forbid change equipment characteristics are checked
 	 *  @returns {boolean}
 	 */
-	canEquipWeaponArmor(weaponArmor: Item): boolean {
+	canEquipWeaponArmor(weaponArmor: Item, checkChange = true): boolean {
 		const characteristics = this.getCharacteristics();
 		for (const characteristic of characteristics) {
 			if (
@@ -1287,7 +1288,7 @@ class Player {
 			) {
 				return characteristic.isAllowEquip;
 			}
-			if (characteristic.kind === CHARACTERISTIC_KIND.ALLOW_FORBID_CHANGE) {
+			if (checkChange && characteristic.kind === CHARACTERISTIC_KIND.ALLOW_FORBID_CHANGE) {
 				const type =
 					weaponArmor.kind === ITEM_KIND.WEAPON
 						? Data.BattleSystems.getWeaponKind(weaponArmor.system.type)
