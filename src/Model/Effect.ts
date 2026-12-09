@@ -339,8 +339,10 @@ export class Effect extends Base {
 							Data.BattleSystems.getStatistic(Data.BattleSystems.getStatisticElementPercent(element))
 								.abbreviation
 						];
-					damage -= (damage * percentRes) / 100;
-					damage -= fixRes;
+					if (damage > 0) {
+						damage -= (damage * percentRes) / 100;
+						damage -= fixRes;
+					}
 				}
 				if (this.isDamageCritical) {
 					const critical = Interpreter.evaluate(this.damageCriticalFormula.getValue() as string, {
