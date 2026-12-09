@@ -60,7 +60,10 @@ class ChangeExperienceCurve extends Base {
 		let targets: Player[];
 		switch (this.selectionKind) {
 			case 0:
-				targets = [Game.current.getHeroByInstanceID(this.selectionHeroEnemyInstanceID.getValue() as number)];
+				targets = Game.current.getHeroTargetsByInstanceID(
+					this.selectionHeroEnemyInstanceID.getValue() as number,
+					'Change experience curve',
+				);
 				break;
 			case 1:
 				targets = Game.current.getTeam(this.selectionTeam);

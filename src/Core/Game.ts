@@ -744,6 +744,21 @@ class Game {
 	}
 
 	/**
+	 *  Get the hero with instance ID as a targets list (empty if not found).
+	 *  @param {number} id - The instance ID
+	 *  @param {string} commandName - The event command name for the warning
+	 *  @returns {Player[]}
+	 */
+	getHeroTargetsByInstanceID(id: number, commandName: string): Player[] {
+		const hero = this.getHeroByInstanceID(id);
+		if (hero === null) {
+			console.warn(`${commandName}: no hero/enemy with instance ID ${id}, command ignored.`);
+			return [];
+		}
+		return [hero];
+	}
+
+	/**
 	 *  Use an item and remove it from inventory.
 	 *  @param {Item} item - The item
 	 */

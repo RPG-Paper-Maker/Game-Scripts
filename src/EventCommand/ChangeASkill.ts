@@ -61,7 +61,7 @@ class ChangeASkill extends Base {
 		let targets: Player[];
 		switch (this.selection) {
 			case 0:
-				targets = [Game.current.getHeroByInstanceID(this.heInstanceID.getValue() as number)];
+				targets = Game.current.getHeroTargetsByInstanceID(this.heInstanceID.getValue() as number, 'Change a skill');
 				break;
 			case 1:
 				targets = Game.current.getTeam(this.groupIndex);

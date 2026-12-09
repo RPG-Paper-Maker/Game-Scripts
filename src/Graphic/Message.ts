@@ -351,7 +351,7 @@ class Message extends Graphic.Base {
 						text = String(value.getValue() as number);
 						break;
 					case TAG_KIND.HERO_NAME:
-						text = Game.current.getHeroByInstanceID(value.getValue() as number).name;
+						text = Game.current.getHeroByInstanceID(value.getValue() as number)?.name ?? '';
 						break;
 				}
 				if (tag !== TAG_KIND.TEXT && depth < 10 && text.includes('[')) {

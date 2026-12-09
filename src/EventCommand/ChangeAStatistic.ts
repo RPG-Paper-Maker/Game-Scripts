@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { Interpreter, Mathf, Platform, Utils } from '../Common';
+import { Interpreter, Mathf, Utils } from '../Common';
 import { Game, MapObject, Player } from '../Core';
 import { Data, Model } from '../index';
 import { Base } from './Base';
@@ -90,15 +90,10 @@ class ChangeAStatistic extends Base {
 		let targets: Player[];
 		switch (this.selection) {
 			case 0:
-				const t = Game.current.getHeroByInstanceID(this.heInstanceID.getValue() as number);
-				if (t === null) {
-					Platform.showErrorMessage(
-						"Can't get any hero/enemy with instance ID " +
-							this.heInstanceID.getValue() +
-							'. Please review your event command.',
-					);
-				}
-				targets = [t];
+				targets = Game.current.getHeroTargetsByInstanceID(
+					this.heInstanceID.getValue() as number,
+					'Change a statistic',
+				);
 				break;
 			case 1:
 				targets = Game.current.getTeam(this.groupIndex);
