@@ -262,6 +262,7 @@ class MenuInventory extends Base {
 							this.substep = 1;
 							graphicUse.setSkillItem(graphic.item.system);
 							graphicUse.setAll(targetKind === TARGET_KIND.ALL_ALLIES);
+							graphicUse.updateStats();
 						} else if (targetKind === TARGET_KIND.NONE) {
 							if (graphic.item.system.use()) {
 								Data.Systems.soundConfirmation.playSound();
@@ -332,6 +333,7 @@ class MenuInventory extends Base {
 		if (hadEffectReactions && this.reactionInterpretersEffects.length === 0) {
 			this.updateForTab();
 			this.synchronize();
+			(<Graphic.UseSkillItem>this.windowBoxUseItem.content).updateStats();
 			this.substep = 0;
 			Manager.Stack.requestPaintHUD = true;
 		}

@@ -215,6 +215,7 @@ class MenuSkills extends Base {
 						this.substep = 1;
 						graphicUse.setSkillItem(graphic.system);
 						graphicUse.setAll(targetKind === TARGET_KIND.ALL_ALLIES);
+						graphicUse.updateStats();
 						Manager.Stack.requestPaintHUD = true;
 					} else {
 						Data.Systems.soundImpossible.playSound();
