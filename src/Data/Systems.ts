@@ -55,6 +55,7 @@ export type SystemsJSON = {
 	isMouseControls?: boolean;
 	ss: number;
 	portionRayIngame?: number;
+	portionRaySmallDetails?: number;
 	frames: number;
 	mch?: DynamicValueJSON;
 	mca?: DynamicValueJSON;
@@ -114,6 +115,7 @@ export type SystemsJSON = {
 export class Systems {
 	public static SQUARE_SIZE: number;
 	public static PORTIONS_RAY: number;
+	public static PORTIONS_RAY_SMALL_DETAILS: number;
 	public static FRAMES: number;
 	public static PATH_BR: string;
 	public static PATH_DLCS: string;
@@ -396,6 +398,7 @@ export class Systems {
 		// Other numbers
 		this.SQUARE_SIZE = json.ss;
 		this.PORTIONS_RAY = Utils.valueOrDefault(json.portionRayIngame, 3);
+		this.PORTIONS_RAY_SMALL_DETAILS = Utils.valueOrDefault(json.portionRaySmallDetails, 10);
 		this.FRAMES = json.frames;
 		this.mountainCollisionHeight = DynamicValue.readOrDefaultNumber(json.mch, 4);
 		this.mountainCollisionAngle = DynamicValue.readOrDefaultNumberDouble(json.mca, 45);

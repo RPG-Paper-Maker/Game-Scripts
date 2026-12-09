@@ -42,6 +42,9 @@ class MapPortion {
 	public staticFloorsMesh: THREE.Mesh;
 	public staticSpritesMesh: THREE.Mesh;
 	public faceSpritesMesh: THREE.Mesh;
+	public staticSmallSpritesMesh: THREE.Mesh;
+	public faceSmallSpritesMesh: THREE.Mesh;
+	public isInSmallDetailsRay: boolean;
 	public squareNonEmpty: number[][][];
 	public boundingBoxesLands: StructMapElementCollision[][];
 	public terrainFloors: StructMapElementCollision[][];
@@ -61,6 +64,9 @@ class MapPortion {
 		this.staticFloorsMesh = null;
 		this.staticSpritesMesh = null;
 		this.faceSpritesMesh = null;
+		this.staticSmallSpritesMesh = null;
+		this.faceSmallSpritesMesh = null;
+		this.isInSmallDetailsRay = true;
 		this.squareNonEmpty = new Array(Constants.PORTION_SIZE * Constants.PORTION_SIZE);
 		let i: number, j: number;
 		for (i = 0; i < Constants.PORTION_SIZE; i++) {
@@ -279,8 +285,12 @@ class MapPortion {
 		const material = Scene.Map.current.textureTileset;
 		const staticGeometry = new CustomGeometry();
 		const faceGeometry = new CustomGeometryFace();
+		const staticSmallGeometry = new CustomGeometry();
+		const faceSmallGeometry = new CustomGeometryFace();
 		let staticCount = 0,
-			faceCount = 0;
+			faceCount = 0,
+			staticSmallCount = 0,
+			faceSmallCount = 0;
 		const { width, height } = Manager.GL.getMaterialTextureSize(material);
 		if (width > 0 && height > 0) {
 			let s: Record<string, any>,
@@ -288,25 +298,51 @@ class MapPortion {
 				sprite: Sprite,
 				localPosition: THREE.Vector3,
 				collisions: StructMapElementCollision[],
-				resultUpdate: [number, StructMapElementCollision[]];
+				resultUpdate: [number, StructMapElementCollision[]],
+				isSmall: boolean;
 			for (let i = 0, l = json.length; i < l; i++) {
 				s = json[i];
 				if (!s) continue;
 				position = Position.createFromArray(s.k);
 				sprite = new Sprite(s.v);
 				localPosition = position.toVector3();
+				isSmall =
+					sprite.textureRect.width * position.scaleX <= 1 && sprite.textureRect.height * position.scaleY <= 1;
 				if (sprite.kind === ELEMENT_MAP_KIND.SPRITES_FACE) {
+					if (isSmall) {
+						resultUpdate = sprite.updateGeometry(
+							faceSmallGeometry,
+							width,
+							height,
+							position,
+							faceSmallCount,
+							true,
+							localPosition,
+						);
+						faceSmallCount = resultUpdate[0];
+					} else {
+						resultUpdate = sprite.updateGeometry(
+							faceGeometry,
+							width,
+							height,
+							position,
+							faceCount,
+							true,
+							localPosition,
+						);
+						faceCount = resultUpdate[0];
+					}
+				} else if (isSmall) {
 					resultUpdate = sprite.updateGeometry(
-						faceGeometry,
+						staticSmallGeometry,
 						width,
 						height,
 						position,
-						faceCount,
+						staticSmallCount,
 						true,
 						localPosition,
 					);
-					faceCount = resultUpdate[0];
-					collisions = resultUpdate[1];
+					staticSmallCount = resultUpdate[0];
 				} else {
 					resultUpdate = sprite.updateGeometry(
 						staticGeometry,
@@ -318,35 +354,53 @@ class MapPortion {
 						localPosition,
 					);
 					staticCount = resultUpdate[0];
-					collisions = resultUpdate[1];
 				}
+				collisions = resultUpdate[1];
 				position.x += sprite.xOffset;
 				position.y += sprite.yOffset;
 				position.z += sprite.zOffset;
 				this.updateCollisionSprite(collisions, position);
 			}
 		}
-		if (!staticGeometry.isEmpty()) {
-			staticGeometry.updateAttributes();
-			this.staticSpritesMesh = new THREE.Mesh(staticGeometry, material);
-			this.staticSpritesMesh.userData.cameraVisualOccluder = true;
-			this.staticSpritesMesh.renderOrder = -1;
-			this.staticSpritesMesh.receiveShadow = true;
-			this.staticSpritesMesh.castShadow = true;
-			Manager.GL.applyShadowMaterials(this.staticSpritesMesh, material);
-			MapPortion.freezeTransform(this.staticSpritesMesh);
-			Scene.Map.current.scene.add(this.staticSpritesMesh);
+		this.staticSpritesMesh = this.createSpritesMesh(staticGeometry, material);
+		this.faceSpritesMesh = this.createSpritesMesh(faceGeometry, material);
+		this.staticSmallSpritesMesh = this.createSpritesMesh(staticSmallGeometry, material);
+		this.faceSmallSpritesMesh = this.createSpritesMesh(faceSmallGeometry, material);
+		this.updateSmallDetailsVisibility();
+	}
+
+	/**
+	 *  Create the mesh of a sprites geometry and add it to the scene.
+	 *  @param {CustomGeometry} geometry - The sprites geometry
+	 *  @param {THREE.MeshPhongMaterial} material - The tileset material
+	 *  @returns {THREE.Mesh} null if the geometry is empty
+	 */
+	createSpritesMesh(geometry: CustomGeometry, material: THREE.MeshPhongMaterial): THREE.Mesh {
+		if (geometry.isEmpty()) {
+			return null;
 		}
-		if (!faceGeometry.isEmpty()) {
-			faceGeometry.updateAttributes();
-			this.faceSpritesMesh = new THREE.Mesh(faceGeometry, material);
-			this.faceSpritesMesh.userData.cameraVisualOccluder = true;
-			this.faceSpritesMesh.renderOrder = -1;
-			this.faceSpritesMesh.castShadow = true;
-			this.faceSpritesMesh.receiveShadow = true;
-			Manager.GL.applyShadowMaterials(this.faceSpritesMesh, material);
-			MapPortion.freezeTransform(this.faceSpritesMesh);
-			Scene.Map.current.scene.add(this.faceSpritesMesh);
+		geometry.updateAttributes();
+		const mesh = new THREE.Mesh(geometry, material);
+		mesh.userData.cameraVisualOccluder = true;
+		mesh.renderOrder = -1;
+		mesh.receiveShadow = true;
+		mesh.castShadow = true;
+		Manager.GL.applyShadowMaterials(mesh, material);
+		MapPortion.freezeTransform(mesh);
+		Scene.Map.current.scene.add(mesh);
+		return mesh;
+	}
+
+	/**
+	 *  Show the small sprites (1x1 square max) only if the portion is inside the small details ray.
+	 */
+	updateSmallDetailsVisibility() {
+		this.isInSmallDetailsRay = Scene.Map.current.isInSmallDetailsRay(this.portion);
+		if (this.staticSmallSpritesMesh) {
+			this.staticSmallSpritesMesh.visible = this.isInSmallDetailsRay;
+		}
+		if (this.faceSmallSpritesMesh) {
+			this.faceSmallSpritesMesh.visible = this.isInSmallDetailsRay;
 		}
 	}
 
@@ -363,7 +417,13 @@ class MapPortion {
 
 	updateLayerOffsets() {
 		const offset = Scene.Map.current.camera.getLayerDepthOffset();
-		for (const mesh of [this.staticFloorsMesh, this.staticSpritesMesh, this.faceSpritesMesh]) {
+		for (const mesh of [
+			this.staticFloorsMesh,
+			this.staticSpritesMesh,
+			this.faceSpritesMesh,
+			this.staticSmallSpritesMesh,
+			this.faceSmallSpritesMesh,
+		]) {
 			if (mesh) {
 				(mesh.geometry as CustomGeometry).setLayerDepth(offset);
 			}
@@ -787,13 +847,16 @@ class MapPortion {
 			Scene.Map.current.scene.remove(this.staticFloorsMesh);
 			this.staticFloorsMesh.geometry?.dispose();
 		}
-		if (this.staticSpritesMesh !== null) {
-			Scene.Map.current.scene.remove(this.staticSpritesMesh);
-			this.staticSpritesMesh.geometry?.dispose();
-		}
-		if (this.faceSpritesMesh !== null) {
-			Scene.Map.current.scene.remove(this.faceSpritesMesh);
-			this.faceSpritesMesh.geometry?.dispose();
+		for (const mesh of [
+			this.staticSpritesMesh,
+			this.faceSpritesMesh,
+			this.staticSmallSpritesMesh,
+			this.faceSmallSpritesMesh,
+		]) {
+			if (mesh) {
+				Scene.Map.current.scene.remove(mesh);
+				mesh.geometry?.dispose();
+			}
 		}
 		let i: number, l: number;
 		for (i = 0, l = this.staticWallsList.length; i < l; i++) {
@@ -921,8 +984,12 @@ class MapPortion {
 	 *  @param {number} angle - The angle on the Y axis
 	 */
 	updateFaceSprites(angle: number) {
-		if (this.faceSpritesMesh) {
-			(<CustomGeometryFace>this.faceSpritesMesh.geometry).rotate(angle, Sprite.Y_AXIS);
+		if (this.isInSmallDetailsRay) {
+			for (const mesh of [this.faceSpritesMesh, this.faceSmallSpritesMesh]) {
+				if (mesh) {
+					(<CustomGeometryFace>mesh.geometry).rotate(angle, Sprite.Y_AXIS);
+				}
+			}
 		}
 		for (const object of this.objectsList) {
 			object.update(angle);
