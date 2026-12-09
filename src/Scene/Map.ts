@@ -29,6 +29,7 @@ import {
 	Autotiles,
 	Battler,
 	Camera,
+	FloorsChunks,
 	Frame,
 	Game,
 	MapObject,
@@ -91,6 +92,7 @@ class Map extends Base {
 	public weatherRotationsAngle: number[];
 	public weatherRotationsPoint: THREE.Vector3[];
 	public sunLight: THREE.DirectionalLight;
+	public floorsChunks: FloorsChunks;
 	public ambientLight: THREE.AmbientLight;
 	private _currentLightTotal = new THREE.Color();
 	public overflowSprites: globalThis.Map<string, Set<string>> = new globalThis.Map();
@@ -153,6 +155,7 @@ class Map extends Base {
 			Game.current.currentMapID = this.id;
 		}
 		this.scene = new THREE.Scene();
+		this.floorsChunks = new FloorsChunks(this.scene);
 
 		// Adding meshes for collision
 		this.collisions = [];
@@ -1192,6 +1195,7 @@ class Map extends Base {
 		for (const mapPortion of this.mapPortions) {
 			mapPortion?.updateLayerOffsets();
 		}
+		this.floorsChunks.setLayerDepth(layerDepthOffset);
 	}
 
 	/**
@@ -1436,13 +1440,15 @@ class Map extends Base {
 		const candidates: THREE.Object3D[] = [];
 		const clearanceCandidates: THREE.Object3D[] = [];
 		const meshSphere = new THREE.Sphere();
-		this.scene.updateMatrixWorld();
 		this.scene.traverse((object) => {
 			if (
 				!(object instanceof THREE.Mesh) ||
 				(!object.layers.isEnabled(1) && !object.userData.cameraVisualOccluder)
 			) {
 				return;
+			}
+			if (object.matrixAutoUpdate || object.parent !== this.scene) {
+				object.updateWorldMatrix(true, false);
 			}
 			const geometry = object.geometry;
 			if (!geometry.boundingSphere) {
@@ -2005,6 +2011,7 @@ class Map extends Base {
 	 *  Draw the 3D scene.
 	 */
 	draw3D() {
+		this.floorsChunks.update();
 		Manager.Profiler.begin('lights');
 		this.limitObjectLightShadows();
 		Manager.Profiler.end('lights');

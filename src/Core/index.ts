@@ -19,6 +19,7 @@ export * from './Chrono';
 export * from './CollisionSquare';
 export * from './CustomGeometry';
 export * from './Floor';
+export * from './FloorsChunks';
 export * from './Frame';
 export * from './Game';
 export * from './Item';

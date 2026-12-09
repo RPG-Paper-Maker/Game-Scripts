@@ -39,7 +39,7 @@ import { TextureBundle } from './TextureBundle';
  */
 class MapPortion {
 	public portion: Portion;
-	public staticFloorsMesh: THREE.Mesh;
+	public staticFloorsGeometry: CustomGeometry;
 	public staticSpritesMesh: THREE.Mesh;
 	public faceSpritesMesh: THREE.Mesh;
 	public staticSmallSpritesMesh: THREE.Mesh;
@@ -61,7 +61,7 @@ class MapPortion {
 
 	constructor(portion: Portion) {
 		this.portion = portion;
-		this.staticFloorsMesh = null;
+		this.staticFloorsGeometry = null;
 		this.staticSpritesMesh = null;
 		this.faceSpritesMesh = null;
 		this.staticSmallSpritesMesh = null;
@@ -138,6 +138,9 @@ class MapPortion {
 		const { width, height } = Manager.GL.getMaterialTextureSize(material);
 		const geometry = new CustomGeometry();
 		const layers: [Position, Floor][] = [];
+		const bottom = -Scene.Map.current.mapProperties.depth;
+		let floorsCastShadow = false;
+		let autotilesCastShadow = false;
 		let count = 0;
 
 		for (const item of json) {
@@ -148,6 +151,7 @@ class MapPortion {
 			switch (v.k) {
 				case ELEMENT_MAP_KIND.FLOORS:
 					const floor = new Floor(v);
+					floorsCastShadow ||= MapPortion.isAboveMapBottom(position, bottom);
 					if (layer > 0) {
 						let j = 0;
 						const m = layers.length;
@@ -174,6 +178,7 @@ class MapPortion {
 					break;
 				case ELEMENT_MAP_KIND.AUTOTILES:
 					const autotile = new Autotile(v);
+					autotilesCastShadow ||= MapPortion.isAboveMapBottom(position, bottom);
 					let pictureID = Game.current.textures.autotiles[autotile.autotileID];
 					if (pictureID === undefined) {
 						const autotileData = Data.SpecialElements.getAutotile(autotile.autotileID);
@@ -242,13 +247,8 @@ class MapPortion {
 		// Creating the plane
 		if (!geometry.isEmpty()) {
 			geometry.updateAttributes();
-			this.staticFloorsMesh = new THREE.Mesh(geometry, material);
-			this.staticFloorsMesh.renderOrder = -1;
-			this.staticFloorsMesh.receiveShadow = true;
-			this.staticFloorsMesh.castShadow = true;
-			Manager.GL.applyShadowMaterials(this.staticFloorsMesh, material);
-			MapPortion.freezeTransform(this.staticFloorsMesh);
-			Scene.Map.current.scene.add(this.staticFloorsMesh);
+			this.staticFloorsGeometry = geometry;
+			Scene.Map.current.floorsChunks.add(this, geometry, material, floorsCastShadow);
 		}
 
 		for (const list of this.staticAutotilesList) {
@@ -256,7 +256,7 @@ class MapPortion {
 				for (const autotiles of list) {
 					if (autotiles && autotiles.createMesh()) {
 						autotiles.mesh.receiveShadow = true;
-						autotiles.mesh.castShadow = true;
+						autotiles.mesh.castShadow = autotilesCastShadow;
 						Manager.GL.applyShadowMaterials(autotiles.mesh, autotiles.bundle.material);
 						MapPortion.freezeTransform(autotiles.mesh);
 						Scene.Map.current.scene.add(autotiles.mesh);
@@ -264,6 +264,16 @@ class MapPortion {
 				}
 			}
 		}
+	}
+
+	/**
+	 *  Check if a land can shade anything: lands lying flat on the lowest level of the map have nothing under them.
+	 *  @param {Position} position - The land position
+	 *  @param {number} bottom - The lowest Y of the map
+	 *  @returns {boolean}
+	 */
+	static isAboveMapBottom(position: Position, bottom: number): boolean {
+		return position.getTotalY() > bottom || position.angleX !== 0 || position.angleZ !== 0;
 	}
 
 	/**
@@ -417,8 +427,8 @@ class MapPortion {
 
 	updateLayerOffsets() {
 		const offset = Scene.Map.current.camera.getLayerDepthOffset();
+		this.staticFloorsGeometry?.setLayerDepth(offset);
 		for (const mesh of [
-			this.staticFloorsMesh,
 			this.staticSpritesMesh,
 			this.faceSpritesMesh,
 			this.staticSmallSpritesMesh,
@@ -843,9 +853,10 @@ class MapPortion {
 	 *  Remove all the static stuff from the scene.
 	 */
 	cleanStatic() {
-		if (this.staticFloorsMesh !== null) {
-			Scene.Map.current.scene.remove(this.staticFloorsMesh);
-			this.staticFloorsMesh.geometry?.dispose();
+		if (this.staticFloorsGeometry !== null) {
+			Scene.Map.current.floorsChunks.remove(this);
+			this.staticFloorsGeometry.dispose();
+			this.staticFloorsGeometry = null;
 		}
 		for (const mesh of [
 			this.staticSpritesMesh,
