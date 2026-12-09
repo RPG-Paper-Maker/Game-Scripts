@@ -296,9 +296,7 @@ class UseSkillItem extends Base {
 	 *  @returns {number}
 	 */
 	getSlotX(index: number, x: number, w: number): number {
-		const slotWidth = this.getSlotWidth(w);
-		const empty = UseSkillItem.MAX_VISIBLE_CHARACTERS - (this.getVisibleEnd() - this.offset);
-		return x + this.getArrowSpace() + ((empty * slotWidth) / 2) + (index - this.offset) * slotWidth;
+		return x + this.getArrowSpace() + (index - this.offset) * this.getSlotWidth(w);
 	}
 
 	/**
