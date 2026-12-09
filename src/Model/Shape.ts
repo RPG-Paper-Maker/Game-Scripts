@@ -196,9 +196,10 @@ export class Shape extends Base {
 	static async parseGLTF(
 		buffer: ArrayBuffer,
 		squareSize: number,
+		resourcePath: string = '',
 	): Promise<{ geometryData: ParsedGeometry; scene: THREE.Group; animations: THREE.AnimationClip[] }> {
 		const loader = new GLTFLoader();
-		const gltf = await loader.parseAsync(buffer, '');
+		const gltf = await loader.parseAsync(buffer, resourcePath);
 		const vertices: THREE.Vector3[] = [];
 		const uvs: THREE.Vector2[] = [];
 		let minVertex = new THREE.Vector3();
@@ -267,7 +268,7 @@ export class Shape extends Base {
 			try {
 				const response = await fetch(url);
 				const buffer = await response.arrayBuffer();
-				const result = await Shape.parseGLTF(buffer, 1);
+				const result = await Shape.parseGLTF(buffer, 1, url.substring(0, url.lastIndexOf('/') + 1));
 				this.geometry = result.geometryData;
 				this.gltfScene = result.scene;
 				this.gltfAnimations = result.animations;
