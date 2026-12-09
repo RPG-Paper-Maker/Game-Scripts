@@ -339,11 +339,12 @@ export class WindowSkin extends Base {
 		const height = rect.height;
 		const scaledZoom = zoom * 1.5;
 		const drawHeight = height * scaledZoom;
+		const digitWidth = ScreenResolution.getScreenMinXY(width) * scaledZoom;
 		this.picture.stretch = false;
 		for (let i = 0, l = digits.length; i < l; i++) {
 			this.picture.draw({
-				x: x + (i - (l - 1) / 2) * (ScreenResolution.getScreenMinXY(width) * scaledZoom),
-				y: y - drawHeight,
+				x: x + (i - l / 2) * digitWidth,
+				y: y - ScreenResolution.getScreenMinXY(drawHeight),
 				w: width * scaledZoom,
 				h: height * scaledZoom,
 				sx: rect.x + digits[i] * width,
@@ -354,10 +355,7 @@ export class WindowSkin extends Base {
 			});
 		}
 		this.picture.stretch = true;
-		return [
-			x + (digits.length - (digits.length - 1) / 2) * (ScreenResolution.getScreenMinXY(width) * scaledZoom),
-			drawHeight,
-		];
+		return [x + (digits.length / 2) * digitWidth, drawHeight];
 	}
 
 	/**
@@ -372,15 +370,18 @@ export class WindowSkin extends Base {
 		zoom: number,
 	): [number, number] {
 		if (isMiss) {
+			const scaledZoom = zoom * 1.5;
+			this.picture.stretch = false;
 			this.drawElement(
 				this.textMiss,
-				x - ScreenResolution.getScreenX(this.textMiss.width / 2),
-				y,
+				x - (ScreenResolution.getScreenMinXY(this.textMiss.width) * scaledZoom) / 2,
+				y - ScreenResolution.getScreenMinXY(this.textMiss.height * scaledZoom),
 				this.textMiss.width,
 				this.textMiss.height,
-				zoom * 1.5,
+				scaledZoom,
 				false,
 			);
+			this.picture.stretch = true;
 			return [0, 0];
 		} else if (damage < 0) {
 			return this.drawDamagesNumber(damage, x, y, this.textHeal, zoom);
