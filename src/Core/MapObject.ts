@@ -643,6 +643,18 @@ class MapObject {
 	}
 
 	/**
+	 *  Restart the chrono of the repeated time events.
+	 */
+	resetRepeatTimeEvents() {
+		const now = new Date().getTime();
+		for (const events of this.timeEventsEllapsed) {
+			if (events[0].parameters.get(2).value.getValue()) {
+				events[1] = now;
+			}
+		}
+	}
+
+	/**
 	 *  Update time events.
 	 */
 	updateTimeEvents() {
@@ -689,6 +701,8 @@ class MapObject {
 					}
 				} else if (this.removed || (this.system.isEventFrame && this.receivedOneEvent)) {
 					break;
+				} else if (!repeat.getValue()) {
+					removeList.push(i);
 				}
 			}
 		}
@@ -784,7 +798,11 @@ class MapObject {
 
 		// Reinitialize time events chrono
 		if (previousStateInstance !== this.currentStateInstance) {
-			this.initializeTimeEvents();
+			if (this.timeEventsEllapsed) {
+				this.resetRepeatTimeEvents();
+			} else {
+				this.initializeTimeEvents();
+			}
 			this.stopInactiveStateReactions();
 		}
 
