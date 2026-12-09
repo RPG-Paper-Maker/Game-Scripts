@@ -74,6 +74,14 @@ export class BattleSystems {
 	public static idExpStatistic: number;
 	public static formulaIsDead: DynamicValue;
 	public static formulaCrit: DynamicValue;
+	public static readonly DEFAULT_HEROES_BATTLERS_CENTER_OFFSET =
+		'new THREE.Vector3(2 * Data.Systems.SQUARE_SIZE, 0, -Data.Systems.SQUARE_SIZE)';
+	public static readonly DEFAULT_HEROES_BATTLERS_OFFSET =
+		'new THREE.Vector3(i * Data.Systems.SQUARE_SIZE / 2, 0, i * Data.Systems.SQUARE_SIZE)';
+	public static readonly DEFAULT_TROOPS_BATTLERS_CENTER_OFFSET =
+		'new THREE.Vector3(-2 * Data.Systems.SQUARE_SIZE, 0, -Data.Systems.SQUARE_SIZE)';
+	public static readonly DEFAULT_TROOPS_BATTLERS_OFFSET =
+		'new THREE.Vector3(-i * Data.Systems.SQUARE_SIZE * 3 / 4, 0, i * Data.Systems.SQUARE_SIZE)';
 	public static heroesBattlersCenterOffset: DynamicValue;
 	public static heroesBattlersOffset: DynamicValue;
 	public static troopsBattlersCenterOffset: DynamicValue;
@@ -190,19 +198,19 @@ export class BattleSystems {
 		this.formulaCrit = DynamicValue.readOrDefaultMessage(json.fc);
 		this.heroesBattlersCenterOffset = DynamicValue.readOrDefaultMessage(
 			json.heroesBattlersCenterOffset,
-			'new THREE.Vector3(2 * Data.Systems.SQUARE_SIZE, 0, -Data.Systems.SQUARE_SIZE)',
+			this.DEFAULT_HEROES_BATTLERS_CENTER_OFFSET,
 		);
 		this.heroesBattlersOffset = DynamicValue.readOrDefaultMessage(
 			json.heroesBattlersOffset,
-			'new THREE.Vector3(i * Data.Systems.SQUARE_SIZE / 2, 0, i * Data.Systems.SQUARE_SIZE)',
+			this.DEFAULT_HEROES_BATTLERS_OFFSET,
 		);
 		this.troopsBattlersCenterOffset = DynamicValue.readOrDefaultMessage(
 			json.troopsBattlersCenterOffset,
-			'new THREE.Vector3(-2 * Data.Systems.SQUARE_SIZE, 0, -Data.Systems.SQUARE_SIZE)',
+			this.DEFAULT_TROOPS_BATTLERS_CENTER_OFFSET,
 		);
 		this.troopsBattlersOffset = DynamicValue.readOrDefaultMessage(
 			json.troopsBattlersOffset,
-			'new THREE.Vector3(-i * Data.Systems.SQUARE_SIZE * 3 / 4, 0, i * Data.Systems.SQUARE_SIZE)',
+			this.DEFAULT_TROOPS_BATTLERS_OFFSET,
 		);
 
 		// Musics

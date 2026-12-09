@@ -67,6 +67,22 @@ class BattleInitialize {
 	}
 
 	/**
+	 *  Evaluate a battler position formula, falling back to the default formula
+	 *  if it does not return a THREE.Vector3.
+	 */
+	evaluatePosition(value: Model.DynamicValue, defaultFormula: string, name: string, i?: number): THREE.Vector3 {
+		const options = i === undefined ? {} : { additionalName: 'i', additionalValue: i };
+		let position = Interpreter.evaluate(String(value.getValue()), options) as THREE.Vector3;
+		if (!(position instanceof THREE.Vector3)) {
+			Platform.showErrorMessage(
+				`${name} incorrect return, should be a THREE.Vector3: ${position}. Using default value instead.`,
+			);
+			position = Interpreter.evaluate(defaultFormula, options) as THREE.Vector3;
+		}
+		return position.divideScalar(Data.Systems.SQUARE_SIZE);
+	}
+
+	/**
 	 *  Initialize allies battlers.
 	 */
 	initializeAlliesBattlers() {
@@ -77,25 +93,17 @@ class BattleInitialize {
 		let position: THREE.Vector3, player: Player, battler: Battler, center: THREE.Vector3, offset: THREE.Vector3;
 		for (let i = 0; i < l; i++) {
 			// Battlers
-			center = Interpreter.evaluate(
-				Data.BattleSystems.heroesBattlersCenterOffset.getValue() as string,
-			) as THREE.Vector3;
-			if (!(center instanceof THREE.Vector3)) {
-				Platform.showErrorMessage(
-					'Heroes battlers center offset incorrect return, should be a THREE.Vecto3: ' + center,
-				);
-			}
-			center.divideScalar(Data.Systems.SQUARE_SIZE);
-			offset = Interpreter.evaluate(Data.BattleSystems.heroesBattlersOffset.getValue() as string, {
-				additionalName: 'i',
-				additionalValue: i,
-			}) as THREE.Vector3;
-			if (!(offset instanceof THREE.Vector3)) {
-				Platform.showErrorMessage(
-					'Heroes battlers offset incorrect return, should be a THREE.Vecto3: ' + center,
-				);
-			}
-			offset.divideScalar(Data.Systems.SQUARE_SIZE);
+			center = this.evaluatePosition(
+				Data.BattleSystems.heroesBattlersCenterOffset,
+				Data.BattleSystems.DEFAULT_HEROES_BATTLERS_CENTER_OFFSET,
+				'Heroes battlers center offset',
+			);
+			offset = this.evaluatePosition(
+				Data.BattleSystems.heroesBattlersOffset,
+				Data.BattleSystems.DEFAULT_HEROES_BATTLERS_OFFSET,
+				'Heroes battlers offset',
+				i,
+			);
 			position = Game.current.heroBattle.position.clone().add(center).add(offset);
 			player = Game.current.teamHeroes[i];
 			battler = new Battler(player, false, Position.createFromVector3(position), position, this.battle.camera);
@@ -128,28 +136,24 @@ class BattleInitialize {
 			// Battlers
 			troopMonster = this.battle.troop.list[i];
 			if (troopMonster.isSpecificPosition) {
-				center = Interpreter.evaluate(troopMonster.specificPosition.getValue() as string) as THREE.Vector3;
-				if (!(center instanceof THREE.Vector3)) {
-					Platform.showErrorMessage('Specific position return: ' + center);
-				}
-				center.divideScalar(Data.Systems.SQUARE_SIZE);
+				center = this.evaluatePosition(
+					troopMonster.specificPosition,
+					Data.BattleSystems.DEFAULT_TROOPS_BATTLERS_CENTER_OFFSET,
+					'Troop monster specific position',
+				);
 				offset = new THREE.Vector3();
 			} else {
-				center = Interpreter.evaluate(
-					Data.BattleSystems.troopsBattlersCenterOffset.getValue() as string,
-				) as THREE.Vector3;
-				if (!(center instanceof THREE.Vector3)) {
-					Platform.showErrorMessage('Troops battlers center offset incorrect return: ' + center);
-				}
-				center.divideScalar(Data.Systems.SQUARE_SIZE);
-				offset = Interpreter.evaluate(Data.BattleSystems.troopsBattlersOffset.getValue() as string, {
-					additionalName: 'i',
-					additionalValue: i,
-				}) as THREE.Vector3;
-				if (!(offset instanceof THREE.Vector3)) {
-					Platform.showErrorMessage('Troops battlers offset incorrect return: ' + center);
-				}
-				offset.divideScalar(Data.Systems.SQUARE_SIZE);
+				center = this.evaluatePosition(
+					Data.BattleSystems.troopsBattlersCenterOffset,
+					Data.BattleSystems.DEFAULT_TROOPS_BATTLERS_CENTER_OFFSET,
+					'Troops battlers center offset',
+				);
+				offset = this.evaluatePosition(
+					Data.BattleSystems.troopsBattlersOffset,
+					Data.BattleSystems.DEFAULT_TROOPS_BATTLERS_OFFSET,
+					'Troops battlers offset',
+					i,
+				);
 			}
 			position = Game.current.heroBattle.position.clone().add(center).add(offset);
 			player = new Player(CHARACTER_KIND.MONSTER, troopMonster.id, Game.current.charactersInstances++, [], []);
