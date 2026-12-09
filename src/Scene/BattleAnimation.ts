@@ -43,6 +43,14 @@ class BattleAnimation {
 	private rootTargetKind: TARGET_KIND = TARGET_KIND.NONE;
 	private originalTargets: Battler[] = null;
 	private performTargetsSkill: Model.CommonSkillItem = null;
+	private weaponSegments: {
+		start: number;
+		weapon: Model.Weapon;
+		animationUser: Animation;
+		animationTarget: Animation;
+	}[] = [];
+	private weaponSegmentIndex = -1;
+	private weaponStep: BATTLER_STEP = BATTLER_STEP.NORMAL;
 
 	public constructor(battle: Scene.Battle) {
 		this.battle = battle;
@@ -60,6 +68,9 @@ class BattleAnimation {
 			rootTargetKind: this.rootTargetKind,
 			originalTargets: this.originalTargets,
 			performTargetsSkill: this.performTargetsSkill,
+			weaponSegments: this.weaponSegments,
+			weaponSegmentIndex: this.weaponSegmentIndex,
+			weaponStep: this.weaponStep,
 		};
 	}
 
@@ -74,6 +85,9 @@ class BattleAnimation {
 		this.rootTargetKind = state.rootTargetKind;
 		this.originalTargets = state.originalTargets;
 		this.performTargetsSkill = state.performTargetsSkill;
+		this.weaponSegments = state.weaponSegments;
+		this.weaponSegmentIndex = state.weaponSegmentIndex;
+		this.weaponStep = state.weaponStep;
 	}
 
 	/**
@@ -105,6 +119,8 @@ class BattleAnimation {
 	 */
 	public start() {
 		this.battle.subStep = 0;
+		this.weaponSegments = [];
+		this.weaponSegmentIndex = -1;
 		let content: Model.CommonSkillItem;
 		switch (this.battle.battleCommandKind) {
 			case EFFECT_SPECIAL_ACTION_KIND.APPLY_WEAPONS:
@@ -157,12 +173,28 @@ class BattleAnimation {
 		let i: number, l: number;
 		switch (this.battle.battleCommandKind) {
 			case EFFECT_SPECIAL_ACTION_KIND.APPLY_WEAPONS:
-				this.addWeaponsEffects();
+				this.battle.animationUser = null;
+				this.battle.animationTarget = null;
+				this.addWeaponsEffects(-1, this.battle.attackSkill.getEffects().slice(1), true);
+				const defaultUserID = Data.Skills.get(1).animationUserID.getValue() as number;
+				const defaultTargetID = Data.Skills.get(1).animationTargetID.getValue() as number;
+				if (!this.battle.animationUser?.model) {
+					this.battle.animationUser = new Animation(defaultUserID);
+				}
+				if (!this.battle.animationTarget?.model) {
+					this.battle.animationTarget = new Animation(defaultTargetID);
+				}
+				for (const segment of this.weaponSegments) {
+					if (!segment.animationUser) {
+						const animation = new Animation(defaultUserID);
+						segment.animationUser = animation.model ? animation : null;
+					}
+					if (!segment.animationTarget) {
+						const animation = new Animation(defaultTargetID);
+						segment.animationTarget = animation.model ? animation : null;
+					}
+				}
 				if (this.battle.effects.length === 0) {
-					this.battle.animationUser = new Animation(Data.Skills.get(1).animationUserID.getValue() as number);
-					this.battle.animationTarget = new Animation(
-						Data.Skills.get(1).animationTargetID.getValue() as number,
-					);
 					const effects = this.battle.attackSkill.getEffects();
 					for (i = 1, l = effects.length; i < l; i++) {
 						this.battle.effects.push(effects[i]);
@@ -217,7 +249,11 @@ class BattleAnimation {
 				this.battle.subStep = 2;
 				break;
 		}
-		this.rootTargetKind = content ? content.targetKind : (this.battle.attackSkill?.targetKind ?? TARGET_KIND.NONE);
+		this.rootTargetKind = content
+			? content.targetKind
+			: this.battle.battleCommandKind === EFFECT_SPECIAL_ACTION_KIND.APPLY_WEAPONS
+				? (this.getWeapons()[0]?.targetKind ?? this.battle.attackSkill.targetKind)
+				: (this.battle.attackSkill?.targetKind ?? TARGET_KIND.NONE);
 		this.originalTargets = null;
 		this.performTargetsSkill = null;
 		this.battle.currentEffectIndex = -1;
@@ -225,6 +261,9 @@ class BattleAnimation {
 			this.battle.effects[0].getMissAndCrit();
 		}
 		this.battle.currentTargetIndex = null;
+		if (this.battle.user) {
+			this.weaponStep = this.battle.user.step;
+		}
 		// For ForceAnAction: skip the sprite attacking animation wait in substep 0
 		if (this.battle.forceAnAction && this.battle.user) {
 			this.battle.user.frameAttacking.value = this.battle.user.frameAttacking.frames - 1;
@@ -250,6 +289,16 @@ class BattleAnimation {
 	 *  @param {Model.Effect} effect - The effect to execute
 	 */
 	executeEffect(effect: Model.Effect) {
+		this.updateEffectTargets(effect);
+		effect.execute(true);
+	}
+
+	/**
+	 *  Switch to the targets of the performed skill if the effect comes from a
+	 *  perform skill effect, or back to the original targets.
+	 *  @param {Model.Effect} effect - The effect
+	 */
+	updateEffectTargets(effect: Model.Effect) {
 		const skill =
 			effect.performSkill && effect.performSkill.targetKind !== this.rootTargetKind ? effect.performSkill : null;
 		if (skill !== this.performTargetsSkill) {
@@ -268,7 +317,6 @@ class BattleAnimation {
 				this.performTargetsSkill = null;
 			}
 		}
-		effect.execute(true);
 	}
 
 	/**
@@ -330,27 +378,101 @@ class BattleAnimation {
 		}
 	}
 
-	addWeaponsEffects(index = -1): void {
+	/**
+	 *  Get the weapons equipped by the user.
+	 *  @returns {Model.Weapon[]}
+	 */
+	getWeapons(): Model.Weapon[] {
+		if (!this.battle.user || this.battle.user.player.kind !== CHARACTER_KIND.HERO) {
+			return [];
+		}
+		return this.battle.user.player.equip
+			.filter((gameItem) => gameItem && gameItem.kind === ITEM_KIND.WEAPON)
+			.map((gameItem) => gameItem.system);
+	}
+
+	addWeaponsEffects(index = -1, defaultEffects: Model.Effect[] = [], useWeaponTargets = false): void {
 		if (this.battle.user.player.kind === CHARACTER_KIND.HERO) {
-			const equipments = this.battle.user.player.equip;
-			let j: number, m: number, gameItem: Item, weapon: Model.Weapon;
-			for (let i = 0, l = equipments.length; i < l; i++) {
-				gameItem = equipments[i];
-				if (gameItem && gameItem.kind === ITEM_KIND.WEAPON) {
-					weapon = gameItem.system;
-					this.battle.animationUser = new Animation(weapon.animationUserID.getValue() as number);
-					this.battle.animationTarget = new Animation(weapon.animationTargetID.getValue() as number);
-					const effects = weapon.getEffects();
-					for (j = 0, m = effects.length; j < m; j++) {
-						if (index === -1) {
-							this.battle.effects.push(effects[j]);
-						} else {
-							ArrayUtils.insert(this.battle.effects, index + j, effects[j]);
-						}
+			const weapons = this.getWeapons();
+			const getEffects = (weapon: Model.Weapon) => {
+				const effects = weapon.getEffects().length > 0 ? weapon.getEffects() : defaultEffects;
+				if (!useWeaponTargets) {
+					return effects;
+				}
+				return effects.map((effect) => {
+					if (effect.performSkill) {
+						return effect;
 					}
+					const weaponEffect: Model.Effect = Object.create(effect);
+					weaponEffect.performSkill = weapon;
+					return weaponEffect;
+				});
+			};
+			const main = weapons.find((weapon) => getEffects(weapon).length > 0) ?? weapons[0];
+			if (main) {
+				this.battle.animationUser = new Animation(main.animationUserID.getValue() as number);
+				this.battle.animationTarget = new Animation(main.animationTargetID.getValue() as number);
+			}
+			let position = index === -1 ? this.battle.effects.length : index;
+			for (const weapon of weapons) {
+				const effects = getEffects(weapon);
+				if (weapon !== main && effects.length > 0) {
+					const animationUser = new Animation(weapon.animationUserID.getValue() as number);
+					const animationTarget = new Animation(weapon.animationTargetID.getValue() as number);
+					this.weaponSegments.push({
+						start: position,
+						weapon,
+						animationUser: animationUser.model ? animationUser : null,
+						animationTarget: animationTarget.model ? animationTarget : null,
+					});
+				}
+				for (const effect of effects) {
+					ArrayUtils.insert(this.battle.effects, position++, effect);
 				}
 			}
 		}
+	}
+
+	/**
+	 *  Check if another weapon still has to play its animation.
+	 *  @returns {boolean}
+	 */
+	hasNextWeaponSegment(): boolean {
+		return this.weaponSegmentIndex + 1 < this.weaponSegments.length;
+	}
+
+	/**
+	 *  Start the animation of the next weapon if its effects are reached.
+	 *  @returns {boolean}
+	 */
+	startNextWeaponSegment(): boolean {
+		const segment = this.weaponSegments[this.weaponSegmentIndex + 1];
+		if (!segment || segment.start !== this.battle.currentEffectIndex) {
+			return false;
+		}
+		this.weaponSegmentIndex++;
+		this.updateEffectTargets(this.battle.effects[segment.start]);
+		if (!this.battle.targets.some((target) => segment.weapon.isPossible(target.player, false))) {
+			if (!this.runOnEnemy || this.hasNextWeaponSegment()) {
+				return false;
+			}
+			this.battle.currentEffectIndex--;
+			this.battle.user.step = BATTLER_STEP.NORMAL;
+			this.battle.user.updateUVs();
+			this.startRunBack();
+			this.battle.subStep = 4;
+			return true;
+		}
+		this.battle.currentEffectIndex--;
+		this.battle.animationUser = segment.animationUser;
+		this.battle.animationTarget = segment.animationTarget;
+		this.battle.effects[segment.start].getMissAndCrit();
+		this.battle.user.updateStep(this.weaponStep);
+		if (this.battle.forceAnAction) {
+			this.battle.user.frameAttacking.value = this.battle.user.frameAttacking.frames - 1;
+		}
+		this.battle.subStep = 0;
+		return true;
 	}
 
 	/**
@@ -412,7 +534,7 @@ class BattleAnimation {
 					!this.battle.user.isAttacking()
 				) {
 					if (!this.battle.animationTarget) {
-						if (this.runOnEnemy) {
+						if (this.runOnEnemy && !this.hasNextWeaponSegment()) {
 							this.battle.user.step = BATTLER_STEP.NORMAL;
 							this.battle.user.updateUVs();
 							this.startRunBack();
@@ -455,7 +577,10 @@ class BattleAnimation {
 				this.battle.animationTarget.playSounds(this.getCondition());
 				Manager.Stack.requestPaintHUD = true;
 				if (this.battle.animationTarget.frame > this.battle.animationTarget.model.maxFrameID) {
-					if (this.runOnEnemy) {
+					if (this.runOnEnemy && this.hasNextWeaponSegment()) {
+						this.battle.time = new Date().getTime() - Scene.Battle.TIME_ACTION_ANIMATION / 2;
+						this.battle.subStep = 2;
+					} else if (this.runOnEnemy) {
 						this.battle.user.step = BATTLER_STEP.NORMAL;
 						this.battle.user.updateUVs();
 						this.startRunBack();
@@ -520,6 +645,9 @@ class BattleAnimation {
 							this.battle.currentEffectIndex < l;
 							this.battle.currentEffectIndex++
 						) {
+							if (this.startNextWeaponSegment()) {
+								return;
+							}
 							const effect = this.battle.effects[this.battle.currentEffectIndex];
 							this.executeEffect(effect);
 							if (!effect.canSkip && effect.isAnimated()) {
