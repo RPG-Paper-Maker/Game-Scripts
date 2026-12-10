@@ -89,7 +89,9 @@ export class Land extends MapElement {
 		const vecC = new THREE.Vector3(right, b, bottom);
 		const vecD = new THREE.Vector3(left, b, bottom);
 		const center = new THREE.Vector3(a, b, c);
-		Mathf.rotateQuadEuler(vecA, vecB, vecC, vecD, center, position.toRotationEuler());
+		if (position.angleX !== 0 || position.angleY !== 0 || position.angleZ !== 0) {
+			Mathf.rotateQuadEuler(vecA, vecB, vecC, vecD, center, position.toRotationEuler());
+		}
 		geometry.pushQuadVertices(vecA, vecB, vecC, vecD);
 		if (position.layer !== 0) {
 			geometry.pushLayerDir(

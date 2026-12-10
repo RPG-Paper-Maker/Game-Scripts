@@ -143,51 +143,60 @@ class MapPortion {
 		let autotilesCastShadow = false;
 		let count = 0;
 
+		const tilesetPicture = Scene.Map.current.mapProperties.tileset.picture;
 		for (const item of json) {
-			if (!item) continue;
-			const { k, v } = item;
-			const position = Position.createFromArray(k);
-			const layer = position.layer;
+			if (!item || !item.k) continue;
+			const v = item.v;
+			const keys: number[][] = Array.isArray(item.k[0]) ? item.k : [item.k];
 			switch (v.k) {
-				case ELEMENT_MAP_KIND.FLOORS:
+				case ELEMENT_MAP_KIND.FLOORS: {
 					const floor = new Floor(v);
-					floorsCastShadow ||= MapPortion.isAboveMapBottom(position, bottom);
-					if (layer > 0) {
-						let j = 0;
-						const m = layers.length;
-						for (; j < m; j++) {
-							if (layer <= layers[j][0].layer) {
-								layers.splice(j, 0, [position, floor]);
-								break;
+					const floorCollision = tilesetPicture.getCollisionAt(floor.texture);
+					for (const k of keys) {
+						const position = Position.createFromArray(k);
+						const layer = position.layer;
+						floorsCastShadow ||= MapPortion.isAboveMapBottom(position, bottom);
+						if (layer > 0) {
+							let j = 0;
+							const m = layers.length;
+							for (; j < m; j++) {
+								if (layer <= layers[j][0].layer) {
+									layers.splice(j, 0, [position, floor]);
+									break;
+								}
 							}
+							if (j === m) {
+								layers.push([position, floor]);
+							}
+						} else {
+							const indexPos = position.toIndex();
+							const objCollision = floor.updateGeometry(geometry, position, width, height, count);
+							this.terrainFloors[indexPos].push({
+								p: position,
+								b: [0, 0, 0, floor.texture.width, floor.texture.height],
+								cs: floorCollision,
+							});
+							this.boundingBoxesLands[indexPos].push(objCollision);
+							this.addToNonEmpty(position);
+							count++;
 						}
-						if (j === m) {
-							layers.push([position, floor]);
-						}
-					} else {
-						const objCollision = floor.updateGeometry(geometry, position, width, height, count);
-						this.terrainFloors[position.toIndex()].push({
-							p: position,
-							b: [0, 0, 0, floor.texture.width, floor.texture.height],
-							cs: Scene.Map.current.mapProperties.tileset.picture.getCollisionAt(floor.texture),
-						});
-						this.boundingBoxesLands[position.toIndex()].push(objCollision);
-						this.addToNonEmpty(position);
-						count++;
 					}
 					break;
-				case ELEMENT_MAP_KIND.AUTOTILES:
+				}
+				case ELEMENT_MAP_KIND.AUTOTILES: {
 					const autotile = new Autotile(v);
-					autotilesCastShadow ||= MapPortion.isAboveMapBottom(position, bottom);
 					let pictureID = Game.current.textures.autotiles[autotile.autotileID];
 					if (pictureID === undefined) {
 						const autotileData = Data.SpecialElements.getAutotile(autotile.autotileID);
 						if (!autotileData) {
+							for (const k of keys) {
+								const position = Position.createFromArray(k);
+								autotilesCastShadow ||= MapPortion.isAboveMapBottom(position, bottom);
+							}
 							break;
 						}
 						pictureID = autotileData.pictureID;
 					}
-					const indexPos = position.toIndex();
 					let texture = null;
 					const texturesAutotile = await Data.SpecialElements.loadAutotileTexture(autotile.autotileID);
 					let autotiles: Autotiles;
@@ -207,22 +216,31 @@ class MapPortion {
 							}
 						}
 					}
-					if (texture !== null && texture.material !== null) {
-						const objCollision = autotiles.updateGeometry(position, autotile, pictureID);
-						if (objCollision !== null) {
-							this.boundingBoxesLands[indexPos].push(objCollision);
+					const hasTexture = texture !== null && texture.material !== null;
+					const picture = hasTexture ? Data.Pictures.get(PICTURE_KIND.AUTOTILES, pictureID) : null;
+					const autotileCollision = picture
+						? picture.getCollisionAtIndex(autotile.getIndex(picture.width))
+						: null;
+					for (const k of keys) {
+						const position = Position.createFromArray(k);
+						autotilesCastShadow ||= MapPortion.isAboveMapBottom(position, bottom);
+						if (hasTexture) {
+							const indexPos = position.toIndex();
+							const objCollision = autotiles.updateGeometry(position, autotile, pictureID);
+							if (objCollision !== null) {
+								this.boundingBoxesLands[indexPos].push(objCollision);
+							}
+							this.terrainAutotiles[indexPos].push({
+								p: position,
+								b: [0, 0, 0, 1, 1],
+								cs: autotileCollision,
+								autotilePictureID: pictureID,
+							});
 						}
-						const picture = Data.Pictures.get(PICTURE_KIND.AUTOTILES, pictureID);
-						this.terrainAutotiles[indexPos].push({
-							p: position,
-							b: [0, 0, 0, 1, 1],
-							cs: picture.getCollisionAtIndex(autotile.getIndex(picture.width)),
-							autotilePictureID: pictureID,
-						});
+						this.addToNonEmpty(position);
 					}
-					this.addToNonEmpty(position);
-
 					break;
+				}
 			}
 		}
 
