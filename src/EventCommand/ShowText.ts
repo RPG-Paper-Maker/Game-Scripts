@@ -23,7 +23,8 @@ class ShowText extends Base {
 	public static readonly DEFAULT_TYPEWRITER_INTERVAL = 30;
 	public static readonly DEFAULT_TYPEWRITER_VOLUME = 100;
 	public static readonly TYPEWRITER_SOUND_MIN_INTERVAL = 50;
-	public static readonly TYPEWRITER_PERIOD_DELAY_MULTIPLIER = 5;
+	public static readonly DEFAULT_TYPEWRITER_SPECIAL_INTERVAL = 150;
+	public static readonly DEFAULT_TYPEWRITER_SPECIAL_CHARACTERS = '.?!';
 	public static readonly SILENT_CHARACTERS = /^[\s\p{P}]$/u;
 
 	public interlocutor: Model.DynamicValue;
@@ -150,6 +151,17 @@ class ShowText extends Base {
 			0,
 			Utils.valueOrDefault(Data.Systems.dbOptions.v_tTypewriterInterval, ShowText.DEFAULT_TYPEWRITER_INTERVAL),
 		);
+		const specialInterval = Math.max(
+			0,
+			Utils.valueOrDefault(
+				Data.Systems.dbOptions.v_tTypewriterSpecialInterval,
+				ShowText.DEFAULT_TYPEWRITER_SPECIAL_INTERVAL,
+			),
+		);
+		const specialCharacters = Utils.valueOrDefault(
+			Data.Systems.dbOptions.v_tTypewriterSpecialCharacters,
+			ShowText.DEFAULT_TYPEWRITER_SPECIAL_CHARACTERS,
+		);
 		currentState.typewriterTick += Manager.Stack.elapsedTime;
 		currentState.typewriterSoundTick += Manager.Stack.elapsedTime;
 		const previous = currentState.typewriterStarted ? message.visibleCharacters : 0;
@@ -159,10 +171,8 @@ class ShowText extends Base {
 		} else {
 			const total = message.getCharactersCount();
 			while (message.visibleCharacters < total) {
-				const delay =
-					message.getCharacterAt(message.visibleCharacters - 1) === '.'
-						? interval * ShowText.TYPEWRITER_PERIOD_DELAY_MULTIPLIER
-						: interval;
+				const char = message.getCharacterAt(message.visibleCharacters - 1);
+				const delay = char && specialCharacters.includes(char) ? specialInterval : interval;
 				if (currentState.typewriterTick < delay) {
 					break;
 				}
