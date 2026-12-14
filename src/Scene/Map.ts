@@ -1933,9 +1933,12 @@ class Map extends Base {
 		});
 		objectLights.sort((a, b) => a.distance - b.distance || a.light.id - b.light.id);
 		let allowed = this.mapProperties.objectLightsShadows ? Math.max(0, shadowBudget - otherShadows) : 0;
-		if (!Manager.ShadowTint.advanced) {
-			allowed = Math.min(allowed, Scene.Map.MAX_OBJECT_LIGHT_SHADOWS);
-		}
+		allowed = Math.min(
+			allowed,
+			Manager.ShadowTint.advanced
+				? Math.max(0, Manager.ShadowTint.MAX_LIGHTS - otherShadows)
+				: Scene.Map.MAX_OBJECT_LIGHT_SHADOWS,
+		);
 		for (let i = 0; i < objectLights.length; i++) {
 			objectLights[i].light.castShadow = i < allowed;
 		}
@@ -2016,6 +2019,7 @@ class Map extends Base {
 		this.limitObjectLightShadows();
 		Manager.Profiler.end('lights');
 		Manager.Profiler.begin('shadowTint');
+		Manager.ShadowTint.applyQuality(this.sunLight);
 		Manager.ShadowTint.render(Manager.GL.renderer, this.scene, Manager.GL.SHADOW_ALPHA_THRESHOLD);
 		Manager.Profiler.end('shadowTint');
 		Manager.Profiler.begin('render');

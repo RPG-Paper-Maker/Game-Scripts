@@ -489,7 +489,7 @@ class ShadowTint {
 						float a = c.a * opacity;
 						// Transparent: lets everything through. Opaque: handled by the regular shadow map.
 						if ( a < minAlpha || a >= threshold ) discard;
-						gl_FragColor = vec4( c.a >= threshold ? vec3( 1.0 - a ) : mix( vec3( 1.0 ), c.rgb, pow( a, curve ) ), 1.0 );
+						gl_FragColor = vec4( mix( vec3( 1.0 ), c.rgb, pow( a, curve ) ) * ( 1.0 - a ), 1.0 );
 					}`,
 			});
 			if (variant === 'product') {
@@ -641,6 +641,20 @@ class ShadowTint {
 	/** Shadow map size of the shadow casting spot and point lights of the objects (same as their tint map). */
 	static getLightShadowMapSize(light: THREE.SpotLight | THREE.PointLight): number {
 		return this.TINT_SIZES[light instanceof THREE.PointLight ? 'point' : 'spot'][this.advanced ? 1 : 0];
+	}
+
+	/** Resize the sun's shadow map when the Advanced shadows option changed. */
+	static applyQuality(sun: THREE.DirectionalLight | null) {
+		if (!sun) {
+			return;
+		}
+		const size = this.advanced ? this.SUN_MAP_SIZE_ADVANCED : this.SUN_MAP_SIZE;
+		if (sun.shadow.mapSize.x !== size) {
+			sun.shadow.mapSize.set(size, size);
+			sun.shadow.map?.dispose();
+			sun.shadow.map = null;
+			sun.shadow.normalBias = ((2 * sun.shadow.camera.right) / size) * 1.0;
+		}
 	}
 
 	/**
@@ -825,6 +839,16 @@ class ShadowTint {
 
 		const lights: TintLight[] = [];
 		this.collectLights(scene, lights);
+		for (const light of lights) {
+			if (light instanceof THREE.PointLight || light instanceof THREE.SpotLight) {
+				const size = this.getLightShadowMapSize(light);
+				if (light.shadow.mapSize.x !== size) {
+					light.shadow.mapSize.set(size, size);
+					light.shadow.map?.dispose();
+					light.shadow.map = null;
+				}
+			}
+		}
 		this.prepareUniforms(lights);
 		// Release the maps of lights that left the scene
 		for (const [light, entry] of this.entries) {
