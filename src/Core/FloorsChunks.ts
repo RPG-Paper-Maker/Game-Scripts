@@ -130,6 +130,20 @@ class FloorsChunks {
 	}
 
 	/**
+	 *  Get the meshes of all the chunks currently built.
+	 *  @returns {THREE.Mesh[]}
+	 */
+	getMeshes(): THREE.Mesh[] {
+		const meshes: THREE.Mesh[] = [];
+		for (const chunk of this.chunks.values()) {
+			if (chunk.mesh) {
+				meshes.push(chunk.mesh);
+			}
+		}
+		return meshes;
+	}
+
+	/**
 	 *  Merge geometries into a new one, keeping the layer directions.
 	 *  @param {Iterable<CustomGeometry>} geometries - The geometries to merge
 	 *  @returns {CustomGeometry}

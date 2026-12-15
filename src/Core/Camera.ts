@@ -102,7 +102,7 @@ class Camera {
 	 *  @returns {number}
 	 */
 	getHidingDistance(): number {
-		if (Data.Systems.moveCameraOnBlockView && !this.forceNoHide) {
+		if (Data.Systems.moveCameraOnBlockView.getValue() && !this.forceNoHide) {
 			return this.hidingCurrent === -1 ? this.distance : this.hidingCurrent;
 		}
 		return this.distance;
@@ -271,7 +271,7 @@ class Camera {
 	 *  Update the distance.
 	 */
 	updateDistance() {
-		if (Data.Systems.moveCameraOnBlockView && this.hidingCurrent !== -1) {
+		if (Data.Systems.moveCameraOnBlockView.getValue() && this.hidingCurrent !== -1) {
 			return;
 		}
 		this.distance = this.getThreeCamera().position.distanceTo(this.targetPosition);
@@ -292,6 +292,19 @@ class Camera {
 		} else {
 			camera.lookAt(this.targetPosition);
 		}
+	}
+
+	/**
+	 * Reset the hiding state, as if nothing ever blocked the view.
+	 */
+	resetHiding() {
+		this.hidingDistance = -1;
+		this.previousHidingDistance = -1;
+		this.hidingTime = 1;
+		this.hidingStart = -1;
+		this.hidingEnd = -1;
+		this.hidingCurrent = -1;
+		this.forceNoHide = true;
 	}
 
 	/**

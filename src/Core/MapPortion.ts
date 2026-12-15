@@ -530,6 +530,7 @@ class MapPortion {
 				Manager.GL.applyShadowMaterials(mesh, obj.material);
 				mesh.layers.enable(1);
 				mesh.userData.staticCameraBlocker = true;
+				mesh.userData.cameraWall = true;
 				this.staticWallsList.push(mesh);
 				MapPortion.freezeTransform(mesh);
 				Scene.Map.current.scene.add(mesh);

@@ -93,6 +93,7 @@ class Map extends Base {
 	public weatherRotationsPoint: THREE.Vector3[];
 	public sunLight: THREE.DirectionalLight;
 	public floorsChunks: FloorsChunks;
+	public cameraHidingActive: boolean = false;
 	public ambientLight: THREE.AmbientLight;
 	private _currentLightTotal = new THREE.Color();
 	public overflowSprites: globalThis.Map<string, Set<string>> = new globalThis.Map();
@@ -1440,6 +1441,7 @@ class Map extends Base {
 		const candidates: THREE.Object3D[] = [];
 		const clearanceCandidates: THREE.Object3D[] = [];
 		const meshSphere = new THREE.Sphere();
+		const onlyWalls = Data.Systems.moveCameraOnlyWalls;
 		this.scene.traverse((object) => {
 			if (
 				!(object instanceof THREE.Mesh) ||
@@ -1463,7 +1465,7 @@ class Map extends Base {
 						}
 						object.raycast = acceleratedRaycast;
 					}
-					if (object.layers.isEnabled(1)) {
+					if (object.layers.isEnabled(1) && (!onlyWalls || object.userData.cameraWall)) {
 						candidates.push(object);
 					}
 					clearanceCandidates.push(object);
@@ -1655,7 +1657,8 @@ class Map extends Base {
 		Manager.Profiler.end('objects');
 
 		// Update camera hiding
-		if (Game.current !== null && (Data.Systems.moveCameraOnBlockView.getValue() as number)) {
+		if (Game.current !== null && Data.Systems.moveCameraOnBlockView.getValue()) {
+			this.cameraHidingActive = true;
 			Manager.Profiler.begin('camHiding');
 			this.camera.forceNoHide = false;
 			const previousHidingDistance = this.camera.hidingDistance;
@@ -1702,6 +1705,17 @@ class Map extends Base {
 				}
 			}
 			Manager.Profiler.end('camHiding');
+		} else if (this.cameraHidingActive) {
+			this.cameraHidingActive = false;
+			this.camera.resetHiding();
+			if (Game.current && Game.current.hero.mesh) {
+				Game.current.hero.mesh.material.opacity = 1;
+				for (const follower of Game.current.caterpillarFollowers) {
+					if (follower.mesh) {
+						follower.mesh.material.opacity = 1;
+					}
+				}
+			}
 		}
 
 		this.updateWeather(false);
@@ -2026,6 +2040,11 @@ class Map extends Base {
 		Manager.GL.renderer.clear();
 		Manager.GL.renderer.render(this.scene, this.camera.getThreeCamera());
 		Manager.Profiler.end('render');
+		if (!this.isBattleMap && Data.Systems.silhouetteOnBlockView.getValue()) {
+			Manager.Profiler.begin('silhouette');
+			Manager.Silhouette.render(this);
+			Manager.Profiler.end('silhouette');
+		}
 	}
 
 	/**
