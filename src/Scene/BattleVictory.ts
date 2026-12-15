@@ -106,7 +106,7 @@ class BattleVictory {
 				xp *= battler.player.experienceGain[0].multiplication;
 				xp += (this.battle.xp * battler.player.experienceGain[0].addition) / 100;
 			}
-			battler.player.totalRemainingXP = xp;
+			battler.player.totalRemainingXP = Math.floor(xp);
 		}
 
 		// Time progression settings
@@ -196,6 +196,10 @@ class BattleVictory {
 					}
 				}
 			}
+		}
+		this.battle.xp = Math.floor(this.battle.xp);
+		for (const id in this.battle.currencies) {
+			this.battle.currencies[id] = Math.floor(this.battle.currencies[id]);
 		}
 		for (i = 0, l = this.battle.loots.length; i < l; i++) {
 			for (const id in this.battle.loots[i]) {
