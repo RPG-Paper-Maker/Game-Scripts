@@ -50,6 +50,7 @@ class Collisions {
 	private static _scratchNormal = new THREE.Vector3();
 	private static _raycaster = new THREE.Raycaster();
 	private static _scratchCustomCenter = new THREE.Vector3();
+	private static _scratchCustomMatrix = new THREE.Matrix4();
 	private static _scratchCheckPortion: Portion = null;
 	private static _scratchCheckPosition: Position = null;
 	private static _scratchMtnPoint = new THREE.Vector2();
@@ -1380,6 +1381,14 @@ class Collisions {
 				this.currentCustomObject3D.material = this.BB_MATERIAL;
 			} else {
 				this.currentCustomObject3D.material = this.BB_EMPTY_MATERIAL;
+			}
+			const box = object.currentBoundingBox;
+			const boxToMesh = Collisions._scratchCustomMatrix
+				.copy(this.currentCustomObject3D.matrixWorld)
+				.invert()
+				.multiply(box.matrixWorld);
+			if ((geometry.boundsTree as MeshBVH).intersectsGeometry(box.geometry, boxToMesh)) {
+				return true;
 			}
 			const direction = positionAfter.clone().sub(object.position).normalize();
 			if (this.checkIntersectionMeshes(object.currentBoundingBox, this.currentCustomObject3D, direction)) {

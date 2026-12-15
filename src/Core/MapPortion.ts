@@ -667,7 +667,7 @@ class MapPortion {
 					}
 					// Still register collision even though rendering uses the GLTF scene directly
 					const gltfObj3D = new Object3DCustom(v, datas);
-					const gltfCollision = gltfObj3D.updateGeometry(new CustomGeometry(), position, 0);
+					const gltfCollision = gltfObj3D.updateGeometry(new CustomGeometry(), position, 0, true);
 					this.updateCollision(
 						this.boundingBoxesObjects3D,
 						gltfCollision[1],

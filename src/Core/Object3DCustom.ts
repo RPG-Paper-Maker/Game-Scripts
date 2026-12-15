@@ -76,14 +76,52 @@ class Object3DCustom extends Object3D {
 	}
 
 	/**
+	 *  Get the bounds of a scaled shape rotated around a pivot: the rotated
+	 *  center, the unrotated size, and the half extents of the rotated box.
+	 *  @static
+	 *  @param {ParsedGeometry} obj - The shape geometry
+	 *  @param {THREE.Vector3} scale - The scale vector
+	 *  @param {THREE.Vector3} pivot - The rotation pivot
+	 *  @param {THREE.Euler} euler - The rotation
+	 *  @returns {{ center: THREE.Vector3; size: THREE.Vector3; extents: THREE.Vector3 }}
+	 */
+	static getRotatedBounds(
+		obj: { minVertex: THREE.Vector3; w: number; h: number; d: number },
+		scale: THREE.Vector3,
+		pivot: THREE.Vector3,
+		euler: THREE.Euler,
+	): { center: THREE.Vector3; size: THREE.Vector3; extents: THREE.Vector3 } {
+		const size = new THREE.Vector3(obj.w, obj.h, obj.d).multiply(scale);
+		const center = obj.minVertex.clone().multiply(scale).addScaledVector(size, 0.5);
+		Mathf.rotateVertexEuler(center, pivot, euler);
+		const m = new THREE.Matrix4().makeRotationFromEuler(euler).elements;
+		const hx = size.x / 2;
+		const hy = size.y / 2;
+		const hz = size.z / 2;
+		const extents = new THREE.Vector3(
+			Math.abs(m[0]) * hx + Math.abs(m[4]) * hy + Math.abs(m[8]) * hz,
+			Math.abs(m[1]) * hx + Math.abs(m[5]) * hy + Math.abs(m[9]) * hz,
+			Math.abs(m[2]) * hx + Math.abs(m[6]) * hy + Math.abs(m[10]) * hz,
+		);
+		return { center, size, extents };
+	}
+
+	/**
 	 *  Update the geometry of a group of objects 3D cutom with the same
 	 *  material.
 	 *  @param {Core.CustomGeometry} geometry - Geometry of the object 3D custom
 	 *  @param {Position} position - The position of the object 3D custom
 	 *  @param {number} count - The faces count
+	 *  @param {boolean} [rotateAroundOrigin=false] - Indicate if the model rotates
+	 *  around its origin (GLTF scene) instead of its center
 	 *  @return {any[]}
 	 */
-	updateGeometry(geometry: CustomGeometry, position: Position, count: number): [number, StructMapElementCollision[]] {
+	updateGeometry(
+		geometry: CustomGeometry,
+		position: Position,
+		count: number,
+		rotateAroundOrigin: boolean = false,
+	): [number, StructMapElementCollision[]] {
 		const localPosition = position.toVector3();
 		const [kind, shapeID] = this.getShapeKindAndID();
 		const modelGeometry = Data.Shapes.get(kind, shapeID)?.geometry;
@@ -118,32 +156,30 @@ class Object3DCustom extends Object3D {
 
 		// Collisions
 		const objCollision: StructMapElementCollision[] = [];
+		const pivot = rotateAroundOrigin ? new THREE.Vector3() : center;
+		const euler = position.toRotationEuler();
 		if (this.datas.collisionKind === OBJECT_COLLISION_KIND.SIMPLIFIED) {
 			const obj = this.datas.getObj().geometry;
-			const w = obj.w * scale * position.scaleX;
-			const h = obj.h * scale * position.scaleY;
-			const d = obj.d * scale * position.scaleZ;
-			const minPos = obj.minVertex.clone();
-			minPos.multiply(scaleVec);
+			const bounds = Object3DCustom.getRotatedBounds(obj, scaleVec, pivot, euler);
 			objCollision.push({
 				p: position,
 				l: localPosition,
 				b: [
-					localPosition.x + minPos.x + w / 2,
-					localPosition.y + minPos.y + h / 2,
-					localPosition.z + minPos.z + d / 2,
-					w,
-					h,
-					d,
+					localPosition.x + bounds.center.x,
+					localPosition.y + bounds.center.y,
+					localPosition.z + bounds.center.z,
+					bounds.size.x,
+					bounds.size.y,
+					bounds.size.z,
 					position.angleY,
 					position.angleX,
 					position.angleZ,
 				],
-				c: center,
-				w: Math.ceil(w / 2),
-				h: Math.ceil(h / 2),
-				d: Math.ceil(d / 2),
-				m: Math.max(Math.ceil(w / 2), Math.ceil(h / 2), Math.ceil(d / 2)),
+				c: bounds.center,
+				w: Math.ceil(bounds.extents.x),
+				h: Math.ceil(bounds.extents.y),
+				d: Math.ceil(bounds.extents.z),
+				m: Math.max(Math.ceil(bounds.extents.x), Math.ceil(bounds.extents.y), Math.ceil(bounds.extents.z)),
 				k: true,
 			});
 		} else if (this.datas.collisionKind === OBJECT_COLLISION_KIND.CUSTOM) {
@@ -151,34 +187,31 @@ class Object3DCustom extends Object3D {
 			if (!obj) {
 				return [count, objCollision];
 			}
-			const w = obj.w * scale * position.scaleX;
-			const h = obj.h * scale * position.scaleY;
-			const d = obj.d * scale * position.scaleZ;
-			const minPos = obj.minVertex.clone();
-			minPos.multiply(scaleVec);
+			const bounds = Object3DCustom.getRotatedBounds(obj, scaleVec, pivot, euler);
+			const meshOrigin = pivot.clone().sub(pivot.clone().applyEuler(euler)).add(localPosition);
 			objCollision.push({
 				id: this.datas.collisionCustomID,
 				p: position,
-				l: localPosition,
+				l: meshOrigin,
 				s: scaleVec,
 				b: [
-					localPosition.x + minPos.x + w / 2,
-					localPosition.y + minPos.y + h / 2,
-					localPosition.z + minPos.z + d / 2,
-					w,
-					h,
-					d,
+					localPosition.x + bounds.center.x,
+					localPosition.y + bounds.center.y,
+					localPosition.z + bounds.center.z,
+					bounds.size.x,
+					bounds.size.y,
+					bounds.size.z,
 					position.angleY,
 					position.angleX,
 					position.angleZ,
 				],
-				c: center,
-				w: Math.ceil(w / 2),
-				h: Math.ceil(h / 2),
-				rw: w,
-				rh: h,
-				d: Math.ceil(d / 2),
-				m: Math.max(Math.ceil(w / 2), Math.ceil(h / 2), Math.ceil(d / 2)),
+				c: bounds.center,
+				w: Math.ceil(bounds.extents.x),
+				h: Math.ceil(bounds.extents.y),
+				rw: bounds.size.x,
+				rh: bounds.size.y,
+				d: Math.ceil(bounds.extents.z),
+				m: Math.max(Math.ceil(bounds.extents.x), Math.ceil(bounds.extents.y), Math.ceil(bounds.extents.z)),
 				k: true,
 			});
 		}
