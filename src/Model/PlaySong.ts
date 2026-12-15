@@ -146,6 +146,7 @@ export class PlaySong extends Base {
 		// Keep the position when the requested song is already playing.
 		if (
 			current &&
+			!Manager.Songs.isFading(this.kind) &&
 			Manager.Songs.currentIDs[this.kind] === id &&
 			Manager.Songs.starts[this.kind] === start &&
 			Manager.Songs.ends[this.kind] === end &&

@@ -44,18 +44,39 @@ class StopMusic extends Base {
 	}
 
 	/**
+	 *  Initialize the current state of a stop song command.
+	 *  @static
+	 *  @param {any} that - The event command
+	 *  @param {SONG_KIND} kind - The song kind
+	 *  @returns {Record<string, any>} The current state
+	 */
+	static initializeStopSong(that: any, kind: SONG_KIND): Record<string, any> {
+		Manager.Songs.cancelPendingPlay(kind);
+		return {
+			parallel: false,
+			time: new Date().getTime(),
+			generation: Manager.Songs.getGeneration(
+				kind,
+				kind === SONG_KIND.SOUND ? (that.soundID.getValue() as number) : -1,
+			),
+		};
+	}
+
+	/**
 	 *  Stop the song.
 	 *  @static
 	 *  @param {any} that - The event command to parse
 	 *  @param {SONG_KIND} kind - The song kind
-	 *  @param {number} time - The date seconds value in the first call of stop
+	 *  @param {Record<string, any>} currentState - The current state of the event
 	 */
-	static stopSong(that: any, kind: SONG_KIND, time: number): number {
+	static stopSong(that: any, kind: SONG_KIND, currentState: Record<string, any>): number {
 		return Manager.Songs.stopSong(
 			kind,
-			time,
+			currentState.time,
 			that.seconds.getValue() as number,
 			kind === SONG_KIND.SOUND ? (that.soundID.getValue() as number) : -1,
+			false,
+			currentState.generation,
 		)
 			? 1
 			: 0;
@@ -66,10 +87,7 @@ class StopMusic extends Base {
 	 *  @returns {Record<string, any>} The current state
 	 */
 	initialize(): Record<string, any> {
-		return {
-			parallel: false,
-			time: new Date().getTime(),
-		};
+		return EventCommand.StopMusic.initializeStopSong(this, SONG_KIND.MUSIC);
 	}
 
 	/**
@@ -80,7 +98,7 @@ class StopMusic extends Base {
 	 *  @returns {number} The number of node to pass
 	 */
 	update(currentState: Record<string, any>, object: MapObject, state: number): number {
-		const stopped = EventCommand.StopMusic.stopSong(this, SONG_KIND.MUSIC, currentState.time);
+		const stopped = EventCommand.StopMusic.stopSong(this, SONG_KIND.MUSIC, currentState);
 		return currentState.parallel ? stopped : 1;
 	}
 }

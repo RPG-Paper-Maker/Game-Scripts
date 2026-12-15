@@ -27,6 +27,9 @@ class Songs {
 	public static starts: number[] = [];
 	public static ends: number[] = [];
 	public static playGeneration: number[] = [];
+	public static soundGenerations: number[] = [];
+	public static fades: { end: number; generation: number }[] = [];
+	public static pendingPlays: (() => void)[] = [];
 	public static current: (typeof Howl)[] = [];
 	public static currentSounds: (typeof Howl)[];
 	public static progressionMusic = null;
@@ -64,6 +67,10 @@ class Songs {
 		this.currentIDs[SONG_KIND.MUSIC] = null;
 		this.currentIDs[SONG_KIND.BACKGROUND_SOUND] = null;
 		this.currentIDs[SONG_KIND.MUSIC_EFFECT] = null;
+		for (const kind of [SONG_KIND.MUSIC, SONG_KIND.BACKGROUND_SOUND, SONG_KIND.MUSIC_EFFECT]) {
+			this.fades[kind] = null;
+			this.pendingPlays[kind] = null;
+		}
 		this.currentSounds = [];
 	}
 
@@ -106,6 +113,11 @@ class Songs {
 	 *  @param {number} resume - Playback position independent of the loop start
 	 */
 	static playMusic(kind: SONG_KIND, id: number, volume: number, start: number, end: number, resume?: number) {
+		if (this.isFading(kind)) {
+			this.pendingPlays[kind] = () => this.playMusic(kind, id, volume, start, end, resume);
+			return;
+		}
+		this.pendingPlays[kind] = null;
 		const generation = ++this.playGeneration[kind];
 		if (!this.keepAliveStarted) {
 			this.keepAliveStarted = true;
@@ -224,9 +236,20 @@ class Songs {
 	 *  @param {number} id - For sounds only, to know which sound should be stopped
 	 *  @param {boolean} pause - Indicates if the song needs to be paused instead
 	 *  of stoppped
+	 *  @param {number} generation - The play generation the stop applies to
 	 *  @returns {boolean} Indicates if the song is stopped
 	 */
-	static stopSong(kind: SONG_KIND, time: number, seconds: number, id: number = -1, pause: boolean = false): boolean {
+	static stopSong(
+		kind: SONG_KIND,
+		time: number,
+		seconds: number,
+		id: number = -1,
+		pause: boolean = false,
+		generation?: number,
+	): boolean {
+		if (generation !== undefined && generation !== this.getGeneration(kind, id)) {
+			return true;
+		}
 		if (kind === SONG_KIND.MUSIC && !pause) {
 			Model.PlaySong.currentPlayingMusic = new Model.PlaySong(SONG_KIND.MUSIC);
 		}
@@ -244,11 +267,74 @@ class Songs {
 				currentHowl.stop();
 				this.current[kind] = null;
 				this.currentIDs[kind] = null;
+				if (kind !== SONG_KIND.SOUND) {
+					this.fades[kind] = null;
+				}
 			}
 			return true;
 		} else {
+			if (!pause && kind !== SONG_KIND.SOUND) {
+				this.fades[kind] = { end: time + seconds * 1000, generation: this.playGeneration[kind] };
+			}
 			currentHowl.volume((this.volumes[kind] * (100 - (ellapsedTime / (seconds * 1000)) * 100)) / 100);
 			return false;
+		}
+	}
+
+	/**
+	 *  Get the current play generation of a song.
+	 *  @static
+	 *  @param {SONG_KIND} kind - The kind of song
+	 *  @param {number} id - For sounds only, the sound ID
+	 *  @returns {number}
+	 */
+	static getGeneration(kind: SONG_KIND, id: number = -1): number {
+		return kind === SONG_KIND.SOUND ? (this.soundGenerations[id] ?? 0) : this.playGeneration[kind];
+	}
+
+	/**
+	 *  Check if a song kind is fading out because of a stop.
+	 *  @static
+	 *  @param {SONG_KIND} kind - The kind of song
+	 *  @returns {boolean}
+	 */
+	static isFading(kind: SONG_KIND): boolean {
+		const fade = this.fades[kind];
+		return !!fade && fade.generation === this.playGeneration[kind];
+	}
+
+	/**
+	 *  Cancel the play waiting for the end of a stop fade.
+	 *  @static
+	 *  @param {SONG_KIND} kind - The kind of song
+	 */
+	static cancelPendingPlay(kind: SONG_KIND) {
+		if (kind !== SONG_KIND.SOUND) {
+			this.pendingPlays[kind] = null;
+		}
+	}
+
+	/**
+	 *  Finish the stop fades that ended and start the plays waiting for them.
+	 *  @static
+	 */
+	static updateFades() {
+		for (const kind of [SONG_KIND.MUSIC, SONG_KIND.BACKGROUND_SOUND, SONG_KIND.MUSIC_EFFECT]) {
+			const fade = this.fades[kind];
+			if (fade && new Date().getTime() >= fade.end) {
+				if (fade.generation === this.playGeneration[kind] && this.current[kind]) {
+					this.current[kind].volume(0);
+					this.current[kind].stop();
+					this.current[kind] = null;
+					this.currentIDs[kind] = null;
+				}
+				this.fades[kind] = null;
+			}
+			const pending = this.pendingPlays[kind];
+			if (pending && !this.isFading(kind)) {
+				this.pendingPlays[kind] = null;
+				pending();
+			}
 		}
 	}
 
@@ -292,6 +378,7 @@ class Songs {
 			sound.load();
 			const howl = sound.howl;
 			howl.volume(volume);
+			this.soundGenerations[id] = this.getGeneration(SONG_KIND.SOUND, id) + 1;
 			this.currentSounds[id] = howl;
 			howl.play();
 		}
@@ -377,6 +464,7 @@ class Songs {
 	}
 
 	static update() {
+		this.updateFades();
 		this.updateProgressionMusic();
 	}
 
@@ -483,6 +571,10 @@ class Songs {
 			}
 		}
 		this.currentSounds = [];
+		for (const kind of [SONG_KIND.MUSIC, SONG_KIND.BACKGROUND_SOUND, SONG_KIND.MUSIC_EFFECT]) {
+			this.fades[kind] = null;
+			this.pendingPlays[kind] = null;
+		}
 	}
 }
 

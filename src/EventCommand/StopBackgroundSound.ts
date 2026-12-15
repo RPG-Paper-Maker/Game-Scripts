@@ -32,10 +32,7 @@ class StopBackgroundSound extends Base {
 	 *  @returns {Record<string, any>} The current state
 	 */
 	initialize(): Record<string, any> {
-		return {
-			parallel: false,
-			time: new Date().getTime(),
-		};
+		return EventCommand.StopMusic.initializeStopSong(this, SONG_KIND.BACKGROUND_SOUND);
 	}
 
 	/**
@@ -46,7 +43,7 @@ class StopBackgroundSound extends Base {
 	 *  @returns {number} The number of node to pass
 	 */
 	update(currentState: Record<string, any>, object: MapObject, state: number): number {
-		const stopped = EventCommand.StopMusic.stopSong(this, SONG_KIND.BACKGROUND_SOUND, currentState.time);
+		const stopped = EventCommand.StopMusic.stopSong(this, SONG_KIND.BACKGROUND_SOUND, currentState);
 		return currentState.parallel ? stopped : 1;
 	}
 }
