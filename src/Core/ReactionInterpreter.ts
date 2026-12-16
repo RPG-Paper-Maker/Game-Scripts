@@ -30,6 +30,7 @@ class ReactionInterpreter {
 	public static currentObject: MapObject;
 	public static currentParameters: Map<number, Model.DynamicValue>;
 	public static currentReaction: ReactionInterpreter;
+	public static executing: ReactionInterpreter = null;
 	public static blockingHero: boolean;
 
 	public currentSender: MapObject;
@@ -209,11 +210,14 @@ class ReactionInterpreter {
 
 		// Update can return different type of values
 		ReactionInterpreter.currentReaction = this;
-		const result = this.currentCommand.data.update(
-			this.currentCommandState,
-			this.currentMapObject,
-			this.currentState,
-		);
+		const previousExecuting = ReactionInterpreter.executing;
+		ReactionInterpreter.executing = this;
+		let result: number;
+		try {
+			result = this.currentCommand.data.update(this.currentCommandState, this.currentMapObject, this.currentState);
+		} finally {
+			ReactionInterpreter.executing = previousExecuting;
+		}
 		let value = null;
 
 		// If the value is a string, then it can only be a label call

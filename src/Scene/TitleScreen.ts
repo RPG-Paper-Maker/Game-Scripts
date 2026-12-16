@@ -84,6 +84,7 @@ class TitleScreen extends Base {
 	 */
 	async load() {
 		Game.current = null;
+		Manager.Debug.clearLogs();
 
 		// Stop all songs and videos
 		Manager.Videos.stop();

@@ -47,6 +47,7 @@ export class Reaction extends Base {
 	public inherit: boolean;
 	public commands: Tree;
 	public event: Event;
+	public linesCount: number;
 
 	constructor(json?: ReactionJSON) {
 		super(json);
@@ -68,22 +69,28 @@ export class Reaction extends Base {
 		this.blockingHero = json.bh;
 		this.inherit = json.inh ?? false;
 		this.commands = new Tree('root');
+		this.linesCount = 0;
 		this.readChildrenJSON(json.c, this.commands.root);
 	}
 
 	/**
-	 * Recursively read the JSON children associated to the reaction.
+	 * Recursively read the JSON children associated to the reaction, numbering the
+	 * command lines like the editor (comments included, empty rows excluded).
 	 */
 	readChildrenJSON(jsonCommands: ReactionCommandJSON[], parent: Node): void {
 		let showText: EventCommand.ShowText = null;
 		for (const jsonCommand of jsonCommands) {
 			const command = Manager.Events.getEventCommand(jsonCommand);
+			const line = ++this.linesCount;
 
 			// Comment
 			if (command instanceof EventCommand.Comment) {
 				continue;
 			}
 
+			if (command) {
+				command.line = line;
+			}
 			if (jsonCommand.d) {
 				command.disabled = true;
 			}

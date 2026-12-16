@@ -10,6 +10,7 @@
 */
 
 export * from './Collisions';
+export * from './Debug';
 export * from './Events';
 export * from './GL';
 export * from './Plugins';

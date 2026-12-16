@@ -154,7 +154,7 @@ class Game {
 		}
 		this.playTime = new Chrono(json.t);
 		this.charactersInstances = json.inst;
-		this.variables = Utils.arrayToMap(json.vars, true);
+		this.variables = Manager.Debug.createVariables(Utils.arrayToMap(json.vars, true));
 		this.shops = json.shops;
 		this.steps = Utils.valueOrDefault(json.steps, 0);
 		this.saves = Utils.valueOrDefault(json.saves, 0);
@@ -604,7 +604,9 @@ class Game {
 	 *  Initialize the default variables.
 	 */
 	initializeVariables() {
-		this.variables = new Map(Data.Variables.names.keys().map((id) => [id, Data.Variables.getDefaultValue(id)]));
+		this.variables = Manager.Debug.createVariables(
+			Data.Variables.names.keys().map((id) => [id, Data.Variables.getDefaultValue(id)] as const),
+		);
 	}
 
 	/**

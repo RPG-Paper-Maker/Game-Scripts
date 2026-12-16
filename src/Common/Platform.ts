@@ -35,6 +35,9 @@ export class Platform {
 	/** Whether the app is running in web development mode. */
 	static readonly WEB_DEV = false;
 
+	/** Whether the game runs as an editor test (only in the web platform used by the editor). */
+	static readonly IS_TEST = false;
+
 	/** Active test mode identifier (if any). */
 	static readonly MODE_TEST: string | undefined = undefined;
 

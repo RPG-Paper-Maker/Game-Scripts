@@ -154,6 +154,12 @@ export class Inputs {
 			return;
 		}
 
+		// Debug scene toggle (test mode only)
+		if (key === Scene.Debug.KEY && !event.repeat && Scene.Debug.toggle()) {
+			event.preventDefault();
+			return;
+		}
+
 		// Only register first non-repeated press
 		if (!event.repeat && !this.keysPressed.has(key)) {
 			this.keysPressed.add(key);

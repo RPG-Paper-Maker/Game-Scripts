@@ -94,6 +94,18 @@ export class CommonEvents {
 	}
 
 	/**
+	 * Get the ID of a common reaction (-1 if not found).
+	 */
+	static getCommonReactionID(reaction: CommonReaction): number {
+		for (const [id, commonReaction] of this.commonReactions) {
+			if (commonReaction === reaction) {
+				return id;
+			}
+		}
+		return -1;
+	}
+
+	/**
 	 * Get the common object by ID.
 	 */
 	static getCommonObject(id: number): MapObject {

@@ -22,6 +22,7 @@ interface StructIterator {
 abstract class Base {
 	public parallel: boolean;
 	public disabled: boolean;
+	public line: number;
 
 	constructor() {
 		this.parallel = false;

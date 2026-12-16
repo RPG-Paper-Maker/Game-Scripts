@@ -10,6 +10,7 @@
 */
 
 export * from './Base';
+export * from './DebugLine';
 export * from './Equip';
 export * from './EquipStats';
 export * from './Item';

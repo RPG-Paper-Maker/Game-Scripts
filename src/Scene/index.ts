@@ -20,6 +20,7 @@ export * from './BattleStartTurn';
 export * from './BattleVictory';
 export * from './ChangeLanguage';
 export * from './Confirm';
+export * from './Debug';
 export * from './GameOver';
 export * from './KeyboardAssign';
 export * from './LoadGame';
