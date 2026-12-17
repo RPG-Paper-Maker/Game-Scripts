@@ -390,14 +390,9 @@ export class Systems {
 		Platform.setWindowTitle(this.projectName.name());
 
 		// Screen resolution + antialiasing
-		let w = json.sw;
-		let h = json.sh;
-		let isScreenWindow = json.isw;
-		if (!Platform.isModeTestNormal()) {
-			w = 1280;
-			h = 720;
-			isScreenWindow = true;
-		}
+		const w = json.sw;
+		const h = json.sh;
+		const isScreenWindow = json.isw;
 		this.windowWidth = w;
 		this.windowHeight = h;
 		this.isScreenWindow = isScreenWindow;
