@@ -579,7 +579,7 @@ class MapObject {
 			stateValue = mapStatesOpts[stateSystem.id - 1];
 			state = stateSystem.copyInstance();
 			this.statesInstance[i] = state;
-			if (stateValue !== undefined) {
+			if (stateValue) {
 				state.graphicID = Utils.valueOrDefault(stateValue.gid, stateSystem.graphicID);
 				state.graphicKind = Utils.valueOrDefault(stateValue.gk, stateSystem.graphicKind);
 				state.rectTileset = stateValue.gt
