@@ -103,6 +103,7 @@ export class Hero extends Localization {
 	 * Create the experience list according to base and inflation.
 	 */
 	createExpList(changedClass: Class): number[] {
+		const initialLevel = this.getProperty(Class.PROPERTY_INITIAL_LEVEL, changedClass);
 		const finalLevel = this.getProperty(Class.PROPERTY_FINAL_LEVEL, changedClass);
 		const experienceBase = this.getProperty(Class.PROPERTY_EXPERIENCE_BASE, changedClass);
 		const experienceInflation = this.getProperty(Class.PROPERTY_EXPERIENCE_INFLATION, changedClass);
@@ -115,7 +116,9 @@ export class Hero extends Localization {
 				expList[i - 1] +
 				(experienceTable[i - 1]
 					? experienceTable[i - 1]
-					: Math.floor(experienceBase * (Math.pow(i + 3, pow) / Math.pow(5, pow))));
+					: i - 1 < initialLevel
+						? 0
+						: Math.floor(experienceBase * (Math.pow(i + 4 - initialLevel, pow) / Math.pow(5, pow))));
 		}
 		return expList;
 	}

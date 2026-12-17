@@ -55,6 +55,8 @@ export class StatisticProgression extends Base {
 					maxLevel === undefined
 						? user.system.getProperty(Class.PROPERTY_FINAL_LEVEL, user.changedClass)
 						: maxLevel,
+					false,
+					user.system.getProperty(Class.PROPERTY_INITIAL_LEVEL, user.changedClass),
 				)
 			: (Interpreter.evaluate(this.formula.getValue() as string, { user: user }) as number);
 		return this.clampValue(value);

@@ -65,8 +65,9 @@ class ProgressionTable extends Base {
 	 * @param current - Current step
 	 * @param f - Final step
 	 * @param decimal - Whether to keep decimals
+	 * @param i - Initial step
 	 */
-	getProgressionAt(current: number, f: number, decimal = false): number {
+	getProgressionAt(current: number, f: number, decimal = false, i = 1): number {
 		// Check if specific value
 		const cached = this.table.get(current);
 		if (cached) {
@@ -76,10 +77,13 @@ class ProgressionTable extends Base {
 		// Update change and duration
 		this.start = this.initialValue.getValue() as number;
 		this.change = (this.finalValue.getValue() as number) - (this.initialValue.getValue() as number);
-		this.duration = f - 1;
+		this.duration = f - i;
+		if (this.duration <= 0) {
+			return decimal ? this.start : Math.floor(this.start);
+		}
 
 		// Check according to equation
-		const x = current - 1;
+		const x = current - i;
 		let result = 0;
 		switch (this.equation) {
 			case 0:

@@ -33,6 +33,7 @@ export type ClassJSON = LocalizationJSON & {
  *  Represents a class (job) of a hero in the game.
  */
 export class Class extends Localization {
+	public static PROPERTY_INITIAL_LEVEL = 'initialLevel';
 	public static PROPERTY_FINAL_LEVEL = 'finalLevel';
 	public static PROPERTY_EXPERIENCE_BASE = 'experienceBase';
 	public static PROPERTY_EXPERIENCE_INFLATION = 'experienceInflation';
