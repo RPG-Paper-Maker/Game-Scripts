@@ -125,6 +125,7 @@ class Map extends Base {
 	private heroJumpStartPosition: THREE.Vector3 | null = null;
 	private heroJumpProgress: number = 0;
 	private previousLayerDepthOffset: number = -1;
+	private cameraHidingDelayTime: number = 0;
 
 	constructor(
 		id: number,
@@ -1667,6 +1668,16 @@ class Map extends Base {
 			const upperCenter = hero.position.clone();
 			upperCenter.y += hero.height * 0.9;
 			this.updateCameraHiding([upperCenter]);
+			if (this.camera.isHiding() !== (previousHidingDistance !== -1)) {
+				this.cameraHidingDelayTime += Manager.Stack.elapsedTime;
+				if (this.cameraHidingDelayTime < Camera.HIDING_DELAY) {
+					this.camera.hidingDistance = previousHidingDistance;
+				} else {
+					this.cameraHidingDelayTime = 0;
+				}
+			} else {
+				this.cameraHidingDelayTime = 0;
+			}
 			if (this.camera.isHiding()) {
 				if (previousHidingDistance === -1) {
 					this.camera.hidingCurrent = this.camera.hidingDistance;

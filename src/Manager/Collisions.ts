@@ -763,7 +763,8 @@ class Collisions {
 					return [true, null, ORIENTATION.NONE];
 				} else {
 					let maxY = null;
-					const limitY = positionAfter.y - mountainCollisionHeight;
+					const limitY =
+						object.currentBoundingBox === null ? -Infinity : positionAfter.y - mountainCollisionHeight;
 					let temp: number;
 					for (i = 0; i < l; i++) {
 						temp = floors[i];
@@ -1556,6 +1557,7 @@ class Collisions {
 		const system = <Model.Mountain>mountain.getSystem();
 		const forceAlways = system.forceAlways();
 		const forceNever = system.forceNever();
+		const noCollision = object.currentBoundingBox === null;
 		const point = Collisions._scratchMtnPoint.set(positionAfter.x, positionAfter.z);
 		const mtnCollisionAngle = Data.Systems.mountainCollisionAngle.getValue() as number;
 
@@ -1563,7 +1565,7 @@ class Collisions {
 		if (w === 0) {
 			const pass = forceNever || -(!forceAlways && y + h <= positionAfter.y + mtnCollisionHeight);
 			if (Mathf.isPointOnRectangle(point, x, x + 1, z, z + 1)) {
-				return pass ? [false, positionAfter.y >= y + h ? null : y + h] : [true, null];
+				return pass ? [false, positionAfter.y >= y + h ? null : y + h] : [!noCollision, null];
 			} else {
 				if (!pass && object.currentBoundingBox !== null) {
 					// Collide with BB (avoiding use of checkIntersectionSprite here for perfs issues)
@@ -1616,6 +1618,14 @@ class Collisions {
 			} else if (objCollision.bot && !mountain.bot) {
 				sideW = rwBot;
 			} else {
+				if (
+					noCollision &&
+					positionAfter.y > y + mtnCollisionHeight &&
+					positionAfter.y < y + h &&
+					Mathf.isPointOnRectangle(point, x, x + 1, z, z + 1)
+				) {
+					return [false, y + h];
+				}
 				return [false, null];
 			}
 
@@ -1623,7 +1633,7 @@ class Collisions {
 			if (sideW === 0) {
 				const pass = forceNever || -(!forceAlways && y + h <= positionAfter.y + mtnCollisionHeight);
 				if (Mathf.isPointOnRectangle(point, x, x + 1, z, z + 1)) {
-					return pass ? [false, positionAfter.y >= y + h ? null : y + h] : [true, null];
+					return pass ? [false, positionAfter.y >= y + h ? null : y + h] : [!noCollision, null];
 				} else if (!pass && object.currentBoundingBox !== null) {
 					const vertices = object.currentBoundingBox.geometry.getVertices();
 					for (let i = 0, l = vertices.length; i < l; i += 3) {
@@ -1801,6 +1811,9 @@ class Collisions {
 			// If angle limit, block — compute per-side angle from actual side width
 			const sideAngle = sideW === 0 ? 90 : (Math.atan(h / sideW) * 180) / Math.PI;
 			if (forceAlways || (!forceNever && sideAngle > mtnCollisionAngle)) {
+				if (noCollision) {
+					return [false, null];
+				}
 				// Check if floor existing on top of the mountain angle
 				isFloor =
 					jposition.y === jpositionAfter.y || !mapPortion
@@ -1808,7 +1821,10 @@ class Collisions {
 						: mapPortion.boundingBoxesLands[jpositionAfter.toIndex()].length > 0;
 				return [!isFloor, null];
 			}
-			return [!forceNever && Math.abs(newPosition.y - positionAfter.y) > mtnCollisionHeight, newPosition.y];
+			return [
+				!noCollision && !forceNever && Math.abs(newPosition.y - positionAfter.y) > mtnCollisionHeight,
+				newPosition.y,
+			];
 		}
 		return [false, null];
 	}

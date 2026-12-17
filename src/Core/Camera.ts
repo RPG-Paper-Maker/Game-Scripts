@@ -22,6 +22,7 @@ import { MapObject } from './MapObject';
  */
 class Camera {
 	public static readonly HIDDING_MOVE_TIME = 250;
+	public static readonly HIDING_DELAY = 150;
 	public static readonly SUN_FORWARD = new THREE.Vector3();
 	public static readonly SUN_RIGHT = new THREE.Vector3();
 	public static readonly SUN_UP = new THREE.Vector3();

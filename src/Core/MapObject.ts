@@ -1361,6 +1361,7 @@ class MapObject {
 		}
 		// No collision box: still detect terrain height without blocking
 		if (l === 0) {
+			this.currentBoundingBox = null;
 			result = Manager.Collisions.checkRay(this.position, position, this, []);
 			if (result[1] !== null) {
 				yMountain = result[1];
@@ -1373,7 +1374,9 @@ class MapObject {
         on top */
 		if (!blocked && yMountain !== null) {
 			const yDelta = yMountain - this.position.y;
-			position.setY(this.position.y + Math.sign(yDelta) * Math.min(Math.abs(yDelta), distance));
+			position.setY(
+				l === 0 ? yMountain : this.position.y + Math.sign(yDelta) * Math.min(Math.abs(yDelta), distance),
+			);
 			this.updateBBPosition(position);
 			for (i = 0; i < l; i++) {
 				this.currentBoundingBox = this.meshBoundingBox[i];
