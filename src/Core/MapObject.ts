@@ -76,6 +76,7 @@ class MapObject {
 	public previousPosition: THREE.Vector3;
 	public mesh: THREE.Mesh<CustomGeometry, THREE.MeshPhongMaterial>;
 	public meshBoundingBox: THREE.Mesh<CustomGeometry, THREE.Material | THREE.Material[]>[];
+	public meshTriggerBoundingBox: THREE.Mesh<CustomGeometry, THREE.Material | THREE.Material[]>[] = [];
 	public currentBoundingBox: THREE.Mesh<CustomGeometry, THREE.Material | THREE.Material[]>;
 	public boundingBoxSettings: Record<string, any>;
 	public landCollision: StructMapElementCollision;
@@ -1225,7 +1226,8 @@ class MapObject {
 			this.updateAngle(angle);
 		} else {
 			this.mesh = null;
-			this.boundingBoxSettings = null;
+			this.boundingBoxSettings =
+				this.currentState !== null && this.isNone() ? { b: [[0, 0.5, 0, 1, 1, 1, 0, 0, 0]], squares: [] } : null;
 			this.landCollision = null;
 			this.landCollisions = [];
 			this.speed =
@@ -1239,7 +1241,11 @@ class MapObject {
 					: Data.Systems.getFrequency(this.currentStateInstance.frequencyID);
 			this.width = 0;
 			this.height = 0;
+			if (this.boundingBoxSettings) {
+				this.updateBB(this.position);
+			}
 		}
+		this.updateTriggerBB(this.position);
 
 		this.updateTerrain();
 		if (!keepLights) {
@@ -1442,12 +1448,59 @@ class MapObject {
 				return true;
 			}
 		}
-		// If no bounding box, use only one square by default
 		if (l === 0) {
-			Manager.Collisions.applyBoxSpriteTransforms(Manager.Collisions.BB_BOX_DEFAULT_DETECTION, [
-				this.position.x,
-				this.position.y + 0.5,
-				this.position.z,
+			const settings = this.getTriggerBBSettings();
+			const box = Manager.Collisions.BB_BOX_DEFAULT_DETECTION;
+			for (const bb of settings ?? [null]) {
+				this.updateTriggerMeshBBPosition(box, bb, this.position);
+				if (
+					Manager.Collisions.obbVSobb(
+						<CustomGeometry>box.geometry,
+						<CustomGeometry>Manager.Collisions.getBBBoxDetection(true).geometry,
+						settings !== null,
+					)
+				) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	/**
+	 *  Get the bounding boxes settings used only for detection (through
+	 *  option), or null if the default one square box should be used.
+	 *  @returns {number[][]}
+	 */
+	getTriggerBBSettings(): number[][] {
+		const kind = this.currentStateInstance?.graphicKind;
+		if (
+			this.currentStateInstance?.through &&
+			this.boundingBoxSettings?.b?.length > 0 &&
+			(kind === ELEMENT_MAP_KIND.SPRITES_FIX ||
+				kind === ELEMENT_MAP_KIND.SPRITES_FACE ||
+				kind === ELEMENT_MAP_KIND.OBJECT_3D)
+		) {
+			return this.boundingBoxSettings.b;
+		}
+		return null;
+	}
+
+	/**
+	 *  Update a detection only bounding box mesh position.
+	 *  @param {THREE.Mesh} mesh - The mesh to update
+	 *  @param {number[]} bbSettings - The bounding box settings, or null for
+	 *  the default one square box
+	 *  @param {Vector3} position - Position to update
+	 */
+	updateTriggerMeshBBPosition(mesh: THREE.Mesh, bbSettings: number[], position: THREE.Vector3) {
+		if (bbSettings) {
+			this.updateMeshBBPosition(mesh, bbSettings, position);
+		} else {
+			Manager.Collisions.applyBoxSpriteTransforms(mesh, [
+				position.x,
+				position.y + 0.5,
+				position.z,
 				1,
 				1,
 				1,
@@ -1455,17 +1508,38 @@ class MapObject {
 				0,
 				0,
 			]);
-			if (
-				Manager.Collisions.obbVSobb(
-					<CustomGeometry>Manager.Collisions.BB_BOX_DEFAULT_DETECTION.geometry,
-					<CustomGeometry>Manager.Collisions.getBBBoxDetection(true).geometry,
-					false,
-				)
-			) {
-				return true;
-			}
 		}
-		return false;
+	}
+
+	/**
+	 *  Update the detection only bounding boxes meshes displayed with the
+	 *  show BB debug option.
+	 *  @param {Vector3} position - Position to update
+	 */
+	updateTriggerBB(position: THREE.Vector3) {
+		this.removeTriggerBBFromScene();
+		if (!Data.Systems.showBB || this.currentState === null || this.meshBoundingBox.length > 0) {
+			return;
+		}
+		const settings = this.getTriggerBBSettings();
+		for (const bb of settings ?? [null]) {
+			const box = Manager.Collisions.createBox();
+			box.material = Manager.Collisions.BB_MATERIAL_TRIGGER;
+			this.updateTriggerMeshBBPosition(box, bb, position);
+			this.meshTriggerBoundingBox.push(box);
+			Scene.Map.current.scene.add(box);
+		}
+	}
+
+	/**
+	 *  Remove the detection only bounding boxes meshes from scene.
+	 */
+	removeTriggerBBFromScene() {
+		for (const box of this.meshTriggerBoundingBox) {
+			Scene.Map.current?.scene.remove(box);
+			box.geometry.dispose();
+		}
+		this.meshTriggerBoundingBox = [];
 	}
 
 	/**
@@ -1475,9 +1549,12 @@ class MapObject {
 	updateBB(position: THREE.Vector3) {
 		if (this.boundingBoxSettings === null) {
 			this.removeBBFromScene();
+			this.updateTriggerBB(position);
 			return;
 		}
+		const isNone = this.isNone();
 		if (
+			!isNone &&
 			this.currentStateInstance.graphicKind !== ELEMENT_MAP_KIND.OBJECT_3D &&
 			this.currentStateInstance.graphicID !== 0
 		) {
@@ -1487,51 +1564,41 @@ class MapObject {
 				] ?? [];
 		}
 		this.removeBBFromScene();
+		const isSprite =
+			!isNone &&
+			(this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX ||
+				this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FACE);
+		if (isSprite) {
+			this.boundingBoxSettings.b = [];
+			for (let i = 0, l = this.boundingBoxSettings.squares.length; i < l; i++) {
+				this.boundingBoxSettings.b.push(
+					CollisionSquare.getBB(this.boundingBoxSettings.squares[i], this.width, this.height),
+				);
+			}
+		}
 		// If state option through, ignore BB
 		if (this.currentStateInstance.through) {
+			this.updateTriggerBB(position);
 			return;
 		}
 		let box: THREE.Mesh<CustomGeometry, THREE.Material | THREE.Material[]>;
+		if (isNone) {
+			box = Manager.Collisions.createBox();
+			this.updateMeshBBPosition(box, this.boundingBoxSettings.b[0], position);
+			this.meshBoundingBox.push(box);
+			this.addBBToScene();
+			this.updateTriggerBB(position);
+			return;
+		}
 		switch (this.currentStateInstance.graphicKind) {
 			case ELEMENT_MAP_KIND.SPRITES_FIX:
 			case ELEMENT_MAP_KIND.SPRITES_FACE: {
-				this.boundingBoxSettings.b = [];
-				for (let i = 0, l = this.boundingBoxSettings.squares.length; i < l; i++) {
-					this.boundingBoxSettings.b.push(
-						CollisionSquare.getBB(this.boundingBoxSettings.squares[i], this.width, this.height),
-					);
-					if (this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX) {
-						box = Manager.Collisions.createBox();
-						Manager.Collisions.applyBoxSpriteTransforms(
-							box,
-							[
-								position.x + this.currentScale.x * this.boundingBoxSettings.b[i][0],
-								position.y + this.currentScale.y * this.boundingBoxSettings.b[i][1],
-								position.z + this.currentScale.z * this.boundingBoxSettings.b[i][2],
-								this.currentScale.x * this.boundingBoxSettings.b[i][3],
-								this.currentScale.y * this.boundingBoxSettings.b[i][4],
-								this.currentScale.z * this.boundingBoxSettings.b[i][5],
-								this.currentAngle.y,
-								this.currentAngle.x,
-								this.currentAngle.z,
-							],
-							true,
-							[0, this.boundingBoxSettings.b[i][1] / 2, 0],
-						);
-					} else {
-						box = Manager.Collisions.createOrientedBox();
-						Manager.Collisions.applyOrientedBoxTransforms(box, [
-							position.x + this.currentScale.x * this.boundingBoxSettings.b[i][0],
-							position.y + this.currentScale.y * this.boundingBoxSettings.b[i][1],
-							position.z + this.currentScale.x * this.boundingBoxSettings.b[i][2],
-							this.currentScale.x * this.boundingBoxSettings.b[i][3],
-							this.currentScale.y * this.boundingBoxSettings.b[i][4],
-							1,
-							0,
-							0,
-							0,
-						]);
-					}
+				for (let i = 0, l = this.boundingBoxSettings.b.length; i < l; i++) {
+					box =
+						this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX
+							? Manager.Collisions.createBox()
+							: Manager.Collisions.createOrientedBox();
+					this.updateMeshBBPosition(box, this.boundingBoxSettings.b[i], position);
 					this.meshBoundingBox.push(box);
 				}
 				break;
@@ -1558,6 +1625,7 @@ class MapObject {
 				break;
 		}
 		this.addBBToScene();
+		this.updateTriggerBB(position);
 	}
 
 	/**
@@ -1570,6 +1638,12 @@ class MapObject {
 				this.updateMeshBBPosition(this.meshBoundingBox[i], this.boundingBoxSettings.b[i], position);
 			}
 		}
+		if (this.meshTriggerBoundingBox.length > 0) {
+			const settings = this.getTriggerBBSettings();
+			for (let i = 0, l = this.meshTriggerBoundingBox.length; i < l; i++) {
+				this.updateTriggerMeshBBPosition(this.meshTriggerBoundingBox[i], settings?.[i] ?? null, position);
+			}
+		}
 	}
 
 	/**
@@ -1580,10 +1654,39 @@ class MapObject {
 		if (!mesh) {
 			return;
 		}
-		if (
-			this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX ||
-			this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.OBJECT_3D
-		) {
+		if (this.isNone()) {
+			Manager.Collisions.applyBoxSpriteTransforms(mesh, [
+				position.x + bbSettings[0],
+				position.y + bbSettings[1],
+				position.z + bbSettings[2],
+				bbSettings[3],
+				bbSettings[4],
+				bbSettings[5],
+				0,
+				0,
+				0,
+			]);
+		} else if (this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX) {
+			const offsetX = this.currentScale.x * bbSettings[0];
+			const offsetY = this.currentScale.y * bbSettings[1];
+			const offsetZ = this.currentScale.z * bbSettings[2];
+			Manager.Collisions.applyBoxSpriteTransforms(
+				mesh,
+				[
+					position.x,
+					position.y,
+					position.z,
+					this.currentScale.x * bbSettings[3],
+					this.currentScale.y * bbSettings[4],
+					this.currentScale.z * bbSettings[5],
+					this.currentAngle.y,
+					this.currentAngle.x,
+					this.currentAngle.z,
+				],
+				true,
+				[-offsetX, -offsetY, -offsetZ],
+			);
+		} else if (this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.OBJECT_3D) {
 			Manager.Collisions.applyBoxSpriteTransforms(
 				mesh,
 				[
@@ -1954,6 +2057,7 @@ class MapObject {
 			}
 		}
 		this.meshBoundingBox = [];
+		this.removeTriggerBBFromScene();
 	}
 
 	/**

@@ -453,9 +453,12 @@ export class Systems {
 			Manager.Collisions.BB_MATERIAL.wireframe = true;
 			Manager.Collisions.BB_MATERIAL_DETECTION.color.setHex(0x00f2ff);
 			Manager.Collisions.BB_MATERIAL_DETECTION.wireframe = true;
+			Manager.Collisions.BB_MATERIAL_TRIGGER.color.setHex(0x00ff00);
+			Manager.Collisions.BB_MATERIAL_TRIGGER.wireframe = true;
 		}
 		Manager.Collisions.BB_MATERIAL.visible = this.showBB;
 		Manager.Collisions.BB_MATERIAL_DETECTION.visible = this.showBB;
+		Manager.Collisions.BB_MATERIAL_TRIGGER.visible = this.showBB;
 		this.showFPS = Utils.valueOrDefault(json.fps, false);
 		this.ignoreAssetsLoadingErrors = true; //TODO
 

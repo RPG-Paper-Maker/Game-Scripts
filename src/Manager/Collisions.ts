@@ -40,6 +40,7 @@ class Collisions {
 	public static SPATIAL_HASH_CELL_SIZE = 8;
 	public static BB_MATERIAL = new THREE.MeshBasicMaterial();
 	public static BB_MATERIAL_DETECTION = new THREE.MeshBasicMaterial();
+	public static BB_MATERIAL_TRIGGER = new THREE.MeshBasicMaterial();
 	public static BB_EMPTY_MATERIAL = new THREE.MeshBasicMaterial({ visible: false });
 	public static BB_BOX = Collisions.createBox();
 	public static BB_ORIENTED_BOX = Collisions.createOrientedBox();
