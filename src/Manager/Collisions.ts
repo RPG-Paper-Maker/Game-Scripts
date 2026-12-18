@@ -1791,20 +1791,23 @@ class Collisions {
 				Math.floor(jposition.y / Constants.PORTION_SIZE) - cp.y,
 				Math.floor(jposition.z / Constants.PORTION_SIZE) - cp.z,
 			);
-			const floorPortion = Scene.Map.current.getMapPortion(
-				Math.floor(positionAfter.x / Constants.PORTION_SIZE) - cp.x,
-				Math.floor(positionAfter.y / Constants.PORTION_SIZE) - cp.y,
-				Math.floor(positionAfter.z / Constants.PORTION_SIZE) - cp.z,
-			);
-			let isFloor = floorPortion
-				? floorPortion.squareNonEmpty[jposition.x % Constants.PORTION_SIZE][
-						jposition.z % Constants.PORTION_SIZE
-					].some(
-						(floorY) =>
-							floorY >= positionAfter.y - 0.0001 &&
-							floorY - positionAfter.y <= mtnCollisionHeight,
-					)
-				: false;
+			const floorPortionX = Math.floor(positionAfter.x / Constants.PORTION_SIZE) - cp.x;
+			const floorPortionZ = Math.floor(positionAfter.z / Constants.PORTION_SIZE) - cp.z;
+			const floorPortionMinY = Math.floor((positionAfter.y - mtnCollisionHeight) / Constants.PORTION_SIZE) - cp.y;
+			const floorPortionMaxY = Math.floor((positionAfter.y + mtnCollisionHeight) / Constants.PORTION_SIZE) - cp.y;
+			let isFloor = false;
+			for (let py = floorPortionMinY; py <= floorPortionMaxY && !isFloor; py++) {
+				const floorPortion = Scene.Map.current.getMapPortion(floorPortionX, py, floorPortionZ);
+				isFloor = floorPortion
+					? floorPortion.squareNonEmpty[jposition.x % Constants.PORTION_SIZE][
+							jposition.z % Constants.PORTION_SIZE
+						].some(
+							(floorY) =>
+								floorY > newPosition.y &&
+								Math.abs(floorY - positionAfter.y) <= mtnCollisionHeight,
+						)
+					: false;
+			}
 			if (isFloor && newPosition.y - positionAfter.y < 0) {
 				return [false, null];
 			}
