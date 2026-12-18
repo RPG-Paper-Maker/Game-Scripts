@@ -118,8 +118,7 @@ export class Shape extends Base {
 		let firstVertex = true;
 		const vertexPattern = /^v\s+([\d.+\-eE]+)\s+([\d.+\-eE]+)\s+([\d.+\-eE]+)/;
 		const uvPattern = /^vt\s+([\d.+\-eE]+)\s+([\d.+\-eE]+)/;
-		const facePattern =
-			/^f\s+((-?\d+)\/(-?\d+)\/(-?\d+))\s+((-?\d+)\/(-?\d+)\/(-?\d+))\s+((-?\d+)\/(-?\d+)\/(-?\d+))(?:\s+((-?\d+)\/(-?\d+)\/(-?\d+)))?/;
+		const facePattern = /^f(?:\s+-?\d+(?:\/-?\d*){0,2}){3,}/;
 		for (const rawLine of text.split('\n')) {
 			const line = rawLine.trim();
 			if (!line || line.startsWith('#')) {
@@ -147,7 +146,6 @@ export class Shape extends Base {
 				// ["vt 0.1 0.2", "0.1", "0.2"]
 				t.push(new THREE.Vector2(parseFloat(result[1]), 1.0 - parseFloat(result[2])));
 			} else if ((result = facePattern.exec(line))) {
-				// ["f 1/1/1 2/2/2 3/3/3", " 1/1/1", "1", "1", "1", " 2/2/2", "2", "2", "2", " 3/3/3", "3", "3", "3", undefined, undefined, undefined, undefined]
 				const resolve = <T>(list: T[], value: string | undefined): T | undefined => {
 					const index = parseInt(value ?? '');
 					if (isNaN(index)) {
