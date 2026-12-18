@@ -91,7 +91,7 @@ export class CollisionSquare {
 					square.x += i;
 					square.y += j;
 					boolGrid[i + k] = false;
-					let tempW = -1;
+					let tempW = i + 1 < w ? -1 : 1;
 					for (let a = i + 1; a < w && tempW === -1; a++) {
 						let c = false;
 						if (boolGrid[a + k]) {
