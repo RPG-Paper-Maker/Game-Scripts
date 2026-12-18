@@ -302,10 +302,10 @@ class Debug extends Base {
 		} else if (this.editing) {
 			text = 'Typing replaces the value | true/false for booleans | Enter: confirm | Escape: cancel | "12" forces text';
 		} else if (this.getTab() === DEBUG_TAB.VARIABLES) {
-			text = 'Action: edit value (toggle if boolean) | Left/Right: change tab | Cancel/F9: close';
+			text = 'Action: edit value (toggle if boolean) | Left/Right: change tab | Scroll up/down: page | Cancel/F9: close';
 		} else {
 			const filter = this.logsFilterID === null ? 'all variables' : this.getVariableTitle(this.logsFilterID);
-			text = `Filter: ${filter} | Action: filter by ID | Delete: clear logs | Cancel/F9: close`;
+			text = `Filter: ${filter} | Action: filter by ID | Scroll up/down: page | Delete: clear logs | Cancel/F9: close`;
 		}
 		(<Graphic.Text>this.windowBoxHelp.content).setText(text);
 	}
@@ -503,6 +503,30 @@ class Debug extends Base {
 	}
 
 	/**
+	 *  Move the list selection by one page.
+	 *  @param {number} direction - -1 for up, 1 for down
+	 */
+	movePage(direction: number) {
+		const list = this.windowChoicesList;
+		const current = list.currentSelectedIndex;
+		if (current === -1 || list.listWindows.length === 0) {
+			return;
+		}
+		const index = Math.max(0, Math.min(current + direction * Debug.SLOTS_TO_DISPLAY, list.listWindows.length - 1));
+		if (index === current) {
+			return;
+		}
+		list.listWindows[current].selected = false;
+		list.offsetSelectedIndex = Math.min(list.offsetSelectedIndex, index);
+		list.select(index);
+		Data.Systems.soundCursor.playSound();
+		const position = this.positions[this.getTab()];
+		position.index = list.currentSelectedIndex;
+		position.offset = list.offsetSelectedIndex;
+		this.synchronize();
+	}
+
+	/**
 	 *  Update the scene.
 	 */
 	update() {
@@ -514,7 +538,12 @@ class Debug extends Base {
 		if (this.windowChoicesTabs.update()) {
 			this.updateForTab();
 		}
-		this.windowBoxDetails.update();
+		if (
+			!Data.Keyboards.isHeld(Data.Keyboards.menuControls.ScrollUp) &&
+			!Data.Keyboards.isHeld(Data.Keyboards.menuControls.ScrollDown)
+		) {
+			this.windowBoxDetails.update();
+		}
 	}
 
 	/**
@@ -542,7 +571,14 @@ class Debug extends Base {
 	 *  @returns {boolean}
 	 */
 	onKeyPressedAndRepeat(key: string): boolean {
-		if (!this.editing) {
+		if (this.editing) {
+			return true;
+		}
+		const scrollUp = Data.Keyboards.isKeyEqual(key, Data.Keyboards.menuControls.ScrollUp);
+		const scrollDown = Data.Keyboards.isKeyEqual(key, Data.Keyboards.menuControls.ScrollDown);
+		if (scrollUp || scrollDown) {
+			this.movePage(scrollUp ? -1 : 1);
+		} else {
 			this.move(true, { key: key });
 		}
 		return true;
