@@ -195,7 +195,8 @@ abstract class Base {
 			if (!excecuted) {
 				reactionInterpreter = new ReactionInterpreter(sender, reaction, object, state, parameters, event);
 				this.reactionInterpreters.push(reactionInterpreter);
-				if (!moving) {
+				if (!moving && !event) {
+					reactionInterpreter.pausingMove = true;
 					if (object.movingState !== null) {
 						object.movingState.pause = true;
 					}

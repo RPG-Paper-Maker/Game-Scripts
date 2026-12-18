@@ -59,6 +59,7 @@ interface StructSearchResult {
 class MapObject {
 	public static SPEED_NORMAL = 0.004666;
 	public static MAX_MOVE_SUBSTEPS = 4;
+	public static MOVE_BLOCKED_RETRIES = 2;
 	public static MAX_MOVE_UPDATE_DISTANCE = 32;
 	private static EMPTY_PARAMETERS: Map<number, Model.DynamicValue> = new Map();
 	private static SHADOW_LIGHT_POSITION = new THREE.Vector3();
@@ -1760,7 +1761,12 @@ class MapObject {
 		let isClimbing = this.isClimbing;
 		let o = ORIENTATION.NONE;
 		for (let step = 0; step < stepCount; step++) {
-			const [position, stepClimbing, stepO] = this.getFuturPosition(orientation, stepDistance, angle);
+			let tryDistance = stepDistance;
+			let [position, stepClimbing, stepO] = this.getFuturPosition(orientation, tryDistance, angle);
+			for (let retry = 0; retry < MapObject.MOVE_BLOCKED_RETRIES && position.equals(this.position); retry++) {
+				tryDistance /= 2;
+				[position, stepClimbing, stepO] = this.getFuturPosition(orientation, tryDistance, angle);
+			}
 			isClimbing = stepClimbing;
 			if (stepO !== ORIENTATION.NONE) {
 				o = stepO;
@@ -1769,7 +1775,10 @@ class MapObject {
 				break;
 			}
 			this.position.set(position.x, position.y, position.z);
-			distance += stepDistance;
+			distance += tryDistance;
+			if (tryDistance < stepDistance) {
+				break;
+			}
 		}
 		this.updateBBPosition(this.position);
 		if (this.previousOrientation !== null) {

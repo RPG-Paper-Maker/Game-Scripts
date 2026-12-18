@@ -735,7 +735,7 @@ class MoveObject extends Base {
 		if (object) {
 			let orientation =
 				currentState.moveHeroOrientation === null
-					? this.getHeroOrientation(object)
+					? this.getHeroOrientation(object, opposite ? 0 : this.getStepDistance(parameters))
 					: currentState.moveHeroOrientation;
 			currentState.moveHeroOrientation = orientation;
 			if (orientation === ORIENTATION.NONE) {
@@ -1542,23 +1542,45 @@ class MoveObject extends Base {
 	}
 
 	/**
+	 *  Get the distance of one move (0 for a step move).
+	 *  @param {Record<string, any>} parameters - The parameters
+	 *  @returns {number}
+	 */
+	getStepDistance(parameters: Record<string, any>): number {
+		if (parameters.square) {
+			return 1;
+		}
+		if (parameters.pixels !== null && parameters.pixels !== undefined) {
+			return (parameters.pixels as number) / Data.Systems.SQUARE_SIZE;
+		}
+		return 0;
+	}
+
+	/**
 	 *  Get the hero orientation.
 	 *  @param {MapObject} object - The object to move
+	 *  @param {number} [stepDistance=0] - The distance of one move, an axis is
+	 *  only used if a move on it gets closer to the hero
 	 *  @returns {Orientation}
 	 */
-	getHeroOrientation(object: MapObject): ORIENTATION {
+	getHeroOrientation(object: MapObject, stepDistance: number = 0): ORIENTATION {
 		const hero = Game.current.hero;
 		const xDif = object.position.x - hero.position.x;
 		const zDif = object.position.z - hero.position.z;
 		const xAbs = Math.abs(xDif);
 		const zAbs = Math.abs(zDif);
-		const threshold = 1 / Data.Systems.SQUARE_SIZE;
-		if (xAbs <= threshold && zAbs <= threshold) {
+		const threshold = Math.max(1 / Data.Systems.SQUARE_SIZE, stepDistance / 2);
+		const moveX = xAbs > threshold;
+		const moveZ = zAbs > threshold;
+		if (!moveX && !moveZ) {
 			return ORIENTATION.NONE;
 		}
 		const horizontal =
-			xAbs > zAbs ||
-			(xAbs === zAbs && (hero.orientationEye === ORIENTATION.WEST || hero.orientationEye === ORIENTATION.EAST));
+			moveX &&
+			(!moveZ ||
+				xAbs > zAbs ||
+				(xAbs === zAbs &&
+					(hero.orientationEye === ORIENTATION.WEST || hero.orientationEye === ORIENTATION.EAST)));
 		if (horizontal) {
 			return xDif > 0 ? ORIENTATION.WEST : ORIENTATION.EAST;
 		}

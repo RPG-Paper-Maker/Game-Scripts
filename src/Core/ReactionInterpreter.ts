@@ -46,6 +46,7 @@ class ReactionInterpreter {
 	public originMapID: number;
 	public stopRequested: boolean = false;
 	public pendingInitialize: boolean = false;
+	public pausingMove: boolean = false;
 
 	constructor(
 		sender: MapObject,
@@ -104,7 +105,7 @@ class ReactionInterpreter {
 		if (this.currentTimeState) {
 			this.currentTimeState[1] = new Date().getTime();
 		}
-		if (this.currentMapObject && this.currentMapObject.movingState !== null) {
+		if (this.pausingMove && this.currentMapObject && this.currentMapObject.movingState !== null) {
 			this.currentMapObject.movingState.pause = false;
 		}
 		this.currentMapObject = null;
