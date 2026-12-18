@@ -221,6 +221,7 @@ class Events {
 		parameters: Map<number, DynamicValue>,
 		senderNoReceiver: boolean,
 		onlyTheClosest: boolean,
+		onlyReacting: boolean = false,
 	): number | null {
 		let lastObjectID: number | null = null;
 		switch (targetKind) {
@@ -236,6 +237,7 @@ class Events {
 					parameters,
 					senderNoReceiver,
 					onlyTheClosest,
+					onlyReacting,
 				);
 				break;
 			case 2: // Send to a particular object
@@ -320,6 +322,7 @@ class Events {
 		parameters: Map<number, DynamicValue>,
 		senderNoReceiver: boolean = false,
 		onlyTheClosest: boolean = false,
+		onlyReacting: boolean = false,
 	): number | null {
 		let objects: Record<string, any>;
 		const closests: any[][] = [];
@@ -337,6 +340,7 @@ class Events {
 				parameters,
 				senderNoReceiver,
 				onlyTheClosest,
+				onlyReacting,
 				closests,
 			);
 			if (lastMinObjectID !== null) lastObjectID = lastMinObjectID;
@@ -349,6 +353,7 @@ class Events {
 				parameters,
 				senderNoReceiver,
 				onlyTheClosest,
+				onlyReacting,
 				closests,
 			);
 			if (lastMoutObjectID !== null) lastObjectID = lastMoutObjectID;
@@ -364,6 +369,7 @@ class Events {
 					parameters,
 					senderNoReceiver,
 					onlyTheClosest,
+					onlyReacting,
 					closests,
 				);
 				if (lastStaticObjectID !== null) lastObjectID = lastStaticObjectID;
@@ -379,7 +385,12 @@ class Events {
 				}
 			}
 			if (onlyTheClosest) {
-				closests.push([Game.current.hero, sender, isSystem, eventID, parameters, Game.current.heroStates]);
+				if (
+					!onlyReacting ||
+					Game.current.hero.canReceiveEvent(isSystem, eventID, parameters, Game.current.heroStates)
+				) {
+					closests.push([Game.current.hero, sender, isSystem, eventID, parameters, Game.current.heroStates]);
+				}
 			} else if (Game.current.hero.receiveEvent(sender, isSystem, eventID, parameters, Game.current.heroStates)) {
 				lastObjectID = Game.current.hero.system.id;
 			}
@@ -416,6 +427,7 @@ class Events {
 	 *  @param {boolean} senderNoReceiver - Indicate if the sender should not
 	 *  receive event
 	 *  @param {boolean} onlyTheClosest
+	 *  @param {boolean} onlyReacting
 	 *  @param {any[][]} closests
 	 */
 	static sendEventObjects(
@@ -427,6 +439,7 @@ class Events {
 		parameters: Map<number, DynamicValue>,
 		senderNoReceiver: boolean,
 		onlyTheClosest: boolean,
+		onlyReacting: boolean,
 		closests: any[][],
 	): number | null {
 		let object: MapObject;
@@ -448,6 +461,9 @@ class Events {
 
 			// Make the object receive the event
 			if (onlyTheClosest) {
+				if (onlyReacting && !object.canReceiveEvent(isSystem, eventID, parameters, object.states)) {
+					continue;
+				}
 				closests.push([object, sender, isSystem, eventID, parameters, object.states]);
 			} else if (object.receiveEvent(sender, isSystem, eventID, parameters, object.states)) {
 				lastObjectID = object.system.id;

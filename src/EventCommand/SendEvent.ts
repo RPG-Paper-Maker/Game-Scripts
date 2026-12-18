@@ -23,6 +23,7 @@ class SendEvent extends Base {
 	public targetKind: number;
 	public senderNoReceiver: boolean;
 	public onlyTheClosest: boolean;
+	public onlyReacting: boolean;
 	public targetID: Model.DynamicValue;
 	public isSystem: boolean;
 	public eventID: number;
@@ -45,6 +46,7 @@ class SendEvent extends Base {
 				this.targetID = Model.DynamicValue.createValueCommand(command, iterator);
 				this.senderNoReceiver = Utils.numberToBool(command[iterator.i++]);
 				this.onlyTheClosest = Utils.numberToBool(command[iterator.i++]);
+				this.onlyReacting = Utils.numberToBool(command[iterator.i++]);
 				break;
 			case 2:
 				this.targetID = Model.DynamicValue.createValueCommand(command, iterator);
@@ -113,6 +115,7 @@ class SendEvent extends Base {
 			Utils.arrayToMap(Model.DynamicValue.mapWithParametersProperties(this.parameters), true),
 			this.senderNoReceiver,
 			this.onlyTheClosest,
+			this.onlyReacting,
 		);
 		if (this.isStockLastObjectID) {
 			const storedObjectID = lastObjectID ?? -1;

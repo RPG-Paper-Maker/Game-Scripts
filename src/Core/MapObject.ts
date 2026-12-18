@@ -2114,6 +2114,31 @@ class MapObject {
 	}
 
 	/**
+	 *  Check if this object would react to an event.
+	 *  @param {boolean} isSystem - Boolean indicating if it is an event System
+	 *  @param {number} eventID - The event ID
+	 *  @param {Map<number, DynamicValue>} parameters - List of all the parameters
+	 *  @param {number[]} states - The states to check
+	 *  @returns {boolean}
+	 */
+	canReceiveEvent(
+		isSystem: boolean,
+		eventID: number,
+		parameters: Map<number, DynamicValue>,
+		states: number[],
+	): boolean {
+		if ((this.system.isEventFrame && this.receivedOneEvent) || this.removed) {
+			return false;
+		}
+		for (const state of states) {
+			if (this.system.getReactions(isSystem, eventID, state, parameters).length > 0) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 *  Get the animation speed of the current state (same as move speed if not set).
 	 *  @returns {Model.DynamicValue}
 	 */
