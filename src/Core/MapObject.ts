@@ -2402,7 +2402,12 @@ class MapObject {
 					);
 					group.add(parent);
 				}
-				light = new THREE.PointLight(color, intensity, settings.distance.getValue() as number);
+				light = new THREE.PointLight(
+					color,
+					intensity,
+					settings.distance.getValue() as number,
+					settings.decay.getValue() as number,
+				);
 				break;
 			}
 			case 1: {
@@ -2419,6 +2424,7 @@ class MapObject {
 					settings.distance.getValue() as number,
 					THREE.MathUtils.degToRad(settings.angle.getValue() as number),
 					settings.penumbra.getValue() as number,
+					settings.decay.getValue() as number,
 				);
 				target = spot.target;
 				parent.add(target);
@@ -2436,7 +2442,12 @@ class MapObject {
 				light = new THREE.HemisphereLight(color, settings.groundColor.getValue() as string, intensity);
 				break;
 			default:
-				light = new THREE.PointLight(color, intensity, settings.distance.getValue() as number);
+				light = new THREE.PointLight(
+					color,
+					intensity,
+					settings.distance.getValue() as number,
+					settings.decay.getValue() as number,
+				);
 				break;
 		}
 		if (
@@ -2492,6 +2503,7 @@ class MapObject {
 			);
 			if (light instanceof THREE.PointLight || light instanceof THREE.SpotLight) {
 				light.distance = settings.distance.getValue() as number;
+				light.decay = settings.decay.getValue() as number;
 			}
 			if (
 				light instanceof THREE.SpotLight ||

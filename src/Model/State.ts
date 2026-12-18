@@ -87,6 +87,7 @@ export type StateLightJSON = {
 	d?: DynamicValueJSON | number;
 	a?: DynamicValueJSON | number;
 	p?: DynamicValueJSON | number;
+	dc?: DynamicValueJSON | number;
 	tx?: DynamicValueJSON | number;
 	ty?: DynamicValueJSON | number;
 	tz?: DynamicValueJSON | number;
@@ -109,6 +110,7 @@ export class StateLight {
 	public distance: DynamicValue;
 	public angle: DynamicValue;
 	public penumbra: DynamicValue;
+	public decay: DynamicValue;
 	public targetX: DynamicValue;
 	public targetY: DynamicValue;
 	public targetZ: DynamicValue;
@@ -130,6 +132,7 @@ export class StateLight {
 		this.distance = StateLight.readNumber(json.d, 2);
 		this.angle = StateLight.readNumber(json.a, 45);
 		this.penumbra = StateLight.readNumber(json.p, 0);
+		this.decay = StateLight.readNumber(json.dc, 2);
 		this.targetX = StateLight.readNumber(json.tx, 0);
 		this.targetY = StateLight.readNumber(json.ty, 0);
 		this.targetZ = StateLight.readNumber(json.tz, -16);
@@ -151,6 +154,7 @@ export class StateLight {
 		light.distance = this.distance.createCopy();
 		light.angle = this.angle.createCopy();
 		light.penumbra = this.penumbra.createCopy();
+		light.decay = this.decay.createCopy();
 		light.targetX = this.targetX.createCopy();
 		light.targetY = this.targetY.createCopy();
 		light.targetZ = this.targetZ.createCopy();
