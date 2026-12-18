@@ -210,8 +210,10 @@ class PlayerDescription extends Base {
 	 */
 	draw(x: number, y: number, w: number, h: number) {
 		const xCharacter = x + ScreenResolution.getScreenX(160);
-		let yName = y + ScreenResolution.getScreenY(30);
-		const coef = Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE;
+		const yName = y + ScreenResolution.getScreenY(15);
+		const yClass = yName + ScreenResolution.getScreenY(Constants.HUGE_SPACE);
+		const yExp = yClass + ScreenResolution.getScreenY(Constants.HUGE_SPACE);
+		const coef = (Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE) * Data.Systems.battlersMenuScale;
 		const wBattler = this.battler.w / this.battlerFrame.frames;
 		const hBattler = this.battler.h / Data.Systems.battlersColumns;
 		const owBattler = this.battler.oW / this.battlerFrame.frames;
@@ -220,7 +222,7 @@ class PlayerDescription extends Base {
 		// Battler
 		this.battler.draw({
 			x: x + (ScreenResolution.getScreenX(160) - wBattler * coef) / 2,
-			y: y + ScreenResolution.getScreenY(120) - hBattler * coef - ScreenResolution.getScreenY(23),
+			y: (yName + (this.graphicExpName !== null ? yExp : yClass)) / 2 - (hBattler * coef) / 2,
 			w: owBattler * coef,
 			h: ohBattler * coef,
 			sx: this.battlerFrame.value * owBattler,
@@ -230,7 +232,6 @@ class PlayerDescription extends Base {
 		});
 
 		// Name, level, description, exp
-		yName = y + ScreenResolution.getScreenY(15);
 		this.graphicName.draw(xCharacter, yName, 0, 0);
 		const xLevelName = xCharacter + this.graphicName.textWidth + ScreenResolution.getScreenX(10);
 		this.graphicLevelName.draw(xLevelName, yName, 0, 0);
@@ -238,9 +239,7 @@ class PlayerDescription extends Base {
 		this.graphicLevel.draw(xLevel, yName, 0, 0);
 		const xStatus = xLevel + this.graphicLevel.textWidth;
 		Status.drawList(this.player.status, xStatus, yName);
-		const yClass = yName + ScreenResolution.getScreenY(Constants.HUGE_SPACE);
 		this.graphicClass.draw(xCharacter, yClass, 0, 0);
-		const yExp = yClass + ScreenResolution.getScreenY(Constants.HUGE_SPACE);
 		let yDescription = yExp;
 		if (this.graphicExpName !== null) {
 			this.graphicExpName.draw(xCharacter, yExp, 0, 0);

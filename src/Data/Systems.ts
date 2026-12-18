@@ -76,6 +76,7 @@ export type SystemsJSON = {
 	bfd?: string;
 	bfad?: string;
 	battlersColumns?: number;
+	bms?: number;
 	autotilesFrames?: number;
 	autotilesFrameDuration?: number;
 	saveSlots?: number;
@@ -151,6 +152,7 @@ export class Systems {
 	public static battlersFrameDuration: string;
 	public static battlersFrameAttackingDuration: string;
 	public static battlersColumns: number;
+	public static battlersMenuScale: number;
 	public static autotilesFrames: number;
 	public static autotilesFrameDuration: number;
 	public static priceSoldItem: DynamicValue;
@@ -428,6 +430,7 @@ export class Systems {
 		this.battlersFrameDuration = Utils.valueOrDefault(json.bfd, 'Common.Mathf.random(250, 300)');
 		this.battlersFrameAttackingDuration = Utils.valueOrDefault(json.bfad, '200');
 		this.battlersColumns = Utils.valueOrDefault(json.battlersColumns, 9);
+		this.battlersMenuScale = Utils.valueOrDefault(json.bms, 1.5);
 		this.autotilesFrames = Utils.valueOrDefault(json.autotilesFrames, 4);
 		this.autotilesFrameDuration = Utils.valueOrDefault(json.autotilesFrameDuration, 150);
 		this.saveSlots = Utils.valueOrDefault(json.saveSlots, 4);

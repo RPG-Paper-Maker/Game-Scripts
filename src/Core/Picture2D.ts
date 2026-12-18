@@ -158,8 +158,7 @@ class Picture2D extends Bitmap {
 				this.oW = this.image.width;
 				this.oH = this.image.height;
 				if (this.cover) {
-					this.w = ScreenResolution.CANVAS_WIDTH;
-					this.h = ScreenResolution.CANVAS_HEIGHT;
+					this.updateCover();
 				} else if (this.stretch) {
 					this.w = ScreenResolution.getScreenX(this.image.width);
 					this.h = ScreenResolution.getScreenY(this.image.height);
@@ -173,13 +172,23 @@ class Picture2D extends Bitmap {
 		}
 	}
 
+	/**
+	 *  Scale the picture uniformly to fill the whole screen, centered.
+	 */
+	updateCover() {
+		const scale = Math.max(ScreenResolution.CANVAS_WIDTH / this.oW, ScreenResolution.CANVAS_HEIGHT / this.oH);
+		this.w = this.oW * scale;
+		this.h = this.oH * scale;
+		this.x = (ScreenResolution.CANVAS_WIDTH - this.w) / 2;
+		this.y = (ScreenResolution.CANVAS_HEIGHT - this.h) / 2;
+	}
+
 	resize() {
 		this.x = ScreenResolution.getScreenX(this.oX) + ScreenResolution.getScreenMinXY(this.minPositionOffsetX);
 		this.y = ScreenResolution.getScreenY(this.oY) + ScreenResolution.getScreenMinXY(this.minPositionOffsetY);
 		if (!this.empty && this.loaded) {
 			if (this.cover) {
-				this.w = ScreenResolution.CANVAS_WIDTH;
-				this.h = ScreenResolution.CANVAS_HEIGHT;
+				this.updateCover();
 			} else if (this.stretch) {
 				this.w = ScreenResolution.CANVAS_WIDTH;
 				this.h = ScreenResolution.CANVAS_HEIGHT;

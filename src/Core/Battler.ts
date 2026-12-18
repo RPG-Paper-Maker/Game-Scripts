@@ -18,6 +18,7 @@ import {
 	ELEMENT_MAP_KIND,
 	Interpreter,
 	PICTURE_KIND,
+	ScreenResolution,
 	STATUS_RESTRICTIONS_KIND,
 } from '../Common';
 import { ProgressionTable } from '../Model';
@@ -653,18 +654,27 @@ export class Battler {
 	 */
 	drawDamages() {
 		const zoom = this.timeDamage / Battler.TOTAL_TIME_DAMAGE;
+		const isName = this.damagesName && this.damages && !this.isDamagesMiss;
+		if (isName) {
+			this.graphicDamageName.setText(this.damagesName);
+			this.graphicDamageName.zoom = zoom;
+		}
 		const [x, height] = Data.Systems.getCurrentWindowSkin().drawDamages(
 			this.damages,
-			this.damagePosition.x,
+			this.damagePosition.x - (isName ? (this.graphicDamageName.textWidth * zoom) / 2 : 0),
 			this.damagePosition.y,
 			this.isDamagesCritical,
 			this.isDamagesMiss,
 			zoom,
 		);
-		if (this.damagesName && this.damages && !this.isDamagesMiss) {
-			this.graphicDamageName.setText(this.damagesName);
-			this.graphicDamageName.zoom = zoom;
-			this.graphicDamageName.draw(x, this.damagePosition.y, this.graphicDamageName.textWidth * zoom, height);
+		if (isName) {
+			const screenHeight = ScreenResolution.getScreenMinXY(height);
+			this.graphicDamageName.draw(
+				x,
+				this.damagePosition.y - screenHeight,
+				this.graphicDamageName.textWidth * zoom,
+				screenHeight - (this.graphicDamageName.fontSize * zoom) / 3,
+			);
 		}
 	}
 

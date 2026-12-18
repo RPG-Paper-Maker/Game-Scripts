@@ -134,16 +134,15 @@ class SkillItem extends Base {
 		this.graphicDescription.draw(x, y + offsetY, w, h);
 		offsetY += this.graphicDescription.textHeight + ScreenResolution.getScreenY(Constants.LARGE_SPACE);
 		let graphicText: Graphic.Text, pictureIcon: Picture2D;
+		const iconSpace = ScreenResolution.getScreenX(Constants.MEDIUM_SPACE);
 		for (i = 0, l = this.graphicEffects.length; i < l; i++) {
 			graphicText = this.graphicEffects[i];
-			graphicText.draw(x, y + offsetY, w, 0);
 			pictureIcon = graphicText['elementIcon'];
+			graphicText.draw(x, y + offsetY, pictureIcon && w > 0 ? w - iconScreenSize - iconSpace : w, 0);
 			if (pictureIcon) {
-				graphicText.measureText();
-				const iconScreenSize = ScreenResolution.getScreenMinXY(Data.Systems.iconsSize) * 1.5;
 				pictureIcon.draw({
-					x: Math.min(x + graphicText.textWidth + ScreenResolution.getScreenX(Constants.MEDIUM_SPACE), x + w - iconScreenSize),
-					y: y + offsetY - iconScreenSize / 2,
+					x: x + graphicText.lastLineWidth + iconSpace,
+					y: y + offsetY + (graphicText.lines.length - 1) * graphicText.getLineHeight() - iconScreenSize / 2,
 					sw: Data.Systems.iconsSize,
 					sh: Data.Systems.iconsSize,
 					w: Data.Systems.iconsSize,

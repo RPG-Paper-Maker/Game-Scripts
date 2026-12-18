@@ -335,16 +335,18 @@ class Player extends Base {
 		const xCharacter = x + ScreenResolution.getScreenX(160);
 		const lineGap = ScreenResolution.getScreenY(Constants.MEDIUM_SPACE);
 		const yName = y + ScreenResolution.getScreenY(30);
-		const coef = Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE;
+		const coef = (Constants.BASIC_SQUARE_SIZE / Data.Systems.SQUARE_SIZE) * Data.Systems.battlersMenuScale;
 		const wBattler = this.battler.w / this.battlerFrame.frames;
 		const owBattler = this.battler.oW / this.battlerFrame.frames;
 		const ohBattler = this.battler.oH / Data.Systems.battlersColumns;
+		const yClass = yName + this.graphicName.textHeight / 2 + lineGap;
+		const yExp = yClass + this.graphicClass.textHeight / 2 + lineGap;
 
 		// Battler
 		const hBattler = (this.battler.h / Data.Systems.battlersColumns) * coef;
 		this.battler.draw({
 			x: x + (ScreenResolution.getScreenX(160) - wBattler * coef) / 2,
-			y: y + (h - hBattler) / 2,
+			y: (yName + (this.graphicExpName !== null ? yExp : yClass)) / 2 - hBattler / 2,
 			w: owBattler * coef,
 			h: ohBattler * coef,
 			sx: this.battlerFrame.value * owBattler,
@@ -386,9 +388,7 @@ class Player extends Base {
 			);
 		}
 
-		const yClass = yName + this.graphicName.textHeight / 2 + lineGap;
 		this.graphicClass.draw(xCharacter, yClass, 0, 0);
-		const yExp = yClass + this.graphicClass.textHeight / 2 + lineGap;
 		if (this.graphicExpName !== null) {
 			this.graphicExpName.draw(xCharacter, yExp, 0, 0);
 			this.graphicExp.draw(

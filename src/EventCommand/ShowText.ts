@@ -20,6 +20,7 @@ import { Base } from './Base';
  *  @param {any[]} command - Direct JSON command to parse
  */
 class ShowText extends Base {
+	public static readonly DEFAULT_END_ARROW_Y = -15;
 	public static readonly DEFAULT_TYPEWRITER_INTERVAL = 30;
 	public static readonly DEFAULT_TYPEWRITER_VOLUME = 100;
 	public static readonly TYPEWRITER_SOUND_MIN_INTERVAL = 50;
@@ -281,10 +282,14 @@ class ShowText extends Base {
 			(<Graphic.Message>this.windowMain.content).drawFaceset(cd[0], cd[1], cd[2], cd[3]);
 		}
 		if (currentState && (<Graphic.Message>this.windowMain.content).isFullyRevealed()) {
-			Data.Systems.getCurrentWindowSkin().drawArrowMessage(
+			const windowSkin = Data.Systems.getCurrentWindowSkin();
+			windowSkin.drawArrowMessage(
 				currentState.frame,
-				this.windowMain.oX + this.windowMain.oW / 2,
-				this.windowMain.oY + (this.windowMain.oH - WindowBox.MEDIUM_SLOT_HEIGHT),
+				this.windowMain.oX + this.windowMain.oW / 2 + Utils.valueOrDefault(Data.Systems.dbOptions.v_aX, 0),
+				this.windowMain.oY +
+					this.windowMain.oH -
+					windowSkin.getArrowMessageHeight() +
+					Utils.valueOrDefault(Data.Systems.dbOptions.v_aY, ShowText.DEFAULT_END_ARROW_Y),
 			);
 		}
 	}

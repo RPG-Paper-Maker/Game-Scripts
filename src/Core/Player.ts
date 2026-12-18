@@ -516,6 +516,7 @@ class Player {
 							this.getCurrentLevel(),
 							previewPlayer,
 							this.system.getProperty(Model.Class.PROPERTY_FINAL_LEVEL, this.changedClass),
+							this.system.getProperty(Model.Class.PROPERTY_INITIAL_LEVEL, this.changedClass),
 						) +
 							bonus[statisticProgression.id] +
 							added[statisticProgression.id],

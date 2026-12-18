@@ -99,6 +99,15 @@ export class ScreenResolution {
 	}
 
 	/**
+	 * Convert a value scaled with getScreenMinXY to the equivalent vertical
+	 * scaling.
+	 * @param value - Value in screen pixels scaled with the min scaling factor.
+	 */
+	static getScreenYFromMinXY(value: number): number {
+		return (value * ScreenResolution.WINDOW_Y) / Math.min(ScreenResolution.WINDOW_X, ScreenResolution.WINDOW_Y);
+	}
+
+	/**
 	 * Convert a normalized X coordinate to screen pixels (without rounding).
 	 * @param x - Normalized X position.
 	 */

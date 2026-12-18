@@ -137,6 +137,14 @@ class Text extends Base {
 	}
 
 	/**
+	 *  Get the distance between two lines in screen pixels.
+	 *  @returns {number}
+	 */
+	getLineHeight(): number {
+		return ScreenResolution.getScreenYFromMinXY(this.fontSize * 2);
+	}
+
+	/**
 	 *  Set the font size and the final font.
 	 *  @param {number} fontSize - The new font size
 	 */
@@ -199,7 +207,7 @@ class Text extends Base {
 			? Platform.ctx.measureText(this.lines[l - 1]).width +
 			  (this.strokeColor === null ? 0 : ScreenResolution.getScreenMinXY(2))
 			: 0;
-		this.textHeight = this.fontSize * 2 * l;
+		this.textHeight = this.getLineHeight() * l;
 	}
 
 	/**
@@ -274,7 +282,7 @@ class Text extends Base {
 			this.textWidth = Platform.ctx.measureText(ellipsized).width
 				+ (this.strokeColor === null ? 0 : ScreenResolution.getScreenMinXY(2));
 			this.lastLineWidth = this.textWidth;
-			this.textHeight = this.fontSize * 2;
+			this.textHeight = this.getLineHeight();
 		} else if (!this.ellipsis && w !== 0) {
 			this.updateContextFont();
 			if (this.lastW !== w || this.lastWFull !== effectiveWFull) {
@@ -329,7 +337,7 @@ class Text extends Base {
 		// Set context options
 		Platform.ctx.font = this.font;
 		Platform.ctx.textAlign = <CanvasTextAlign>this.align;
-		const lineHeight = this.fontSize * 2;
+		const lineHeight = this.getLineHeight();
 		const lines = this.getVisibleLines();
 		let i: number,
 			l = lines.length;

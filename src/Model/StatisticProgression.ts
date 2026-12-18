@@ -46,9 +46,10 @@ export class StatisticProgression extends Base {
 	 * @param level - The level to get the value for
 	 * @param user - The player using this statistic
 	 * @param maxLevel - Optional maximum level (defaults to the class final level)
+	 * @param initialLevel - Optional initial level (defaults to the class initial level)
 	 * @returns The value of the statistic at the specified level
 	 */
-	getValueAtLevel(level: number, user: Player, maxLevel?: number): number {
+	getValueAtLevel(level: number, user: Player, maxLevel?: number, initialLevel?: number): number {
 		const value = this.isFix
 			? this.table.getProgressionAt(
 					level,
@@ -56,7 +57,9 @@ export class StatisticProgression extends Base {
 						? user.system.getProperty(Class.PROPERTY_FINAL_LEVEL, user.changedClass)
 						: maxLevel,
 					false,
-					user.system.getProperty(Class.PROPERTY_INITIAL_LEVEL, user.changedClass),
+					initialLevel === undefined
+						? user.system.getProperty(Class.PROPERTY_INITIAL_LEVEL, user.changedClass)
+						: initialLevel,
 				)
 			: (Interpreter.evaluate(this.formula.getValue() as string, { user: user }) as number);
 		return this.clampValue(value);

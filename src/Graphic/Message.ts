@@ -602,7 +602,7 @@ class Message extends Graphic.Base {
 
 			// New line
 			if (graphic === null) {
-				offsetY += this.heights[c--] * 2;
+				offsetY += ScreenResolution.getScreenYFromMinXY(this.heights[c--] * 2);
 				offsetX = 0;
 				align = ALIGN.NONE;
 				j++;
@@ -624,7 +624,7 @@ class Message extends Graphic.Base {
 				}
 				if (graphic instanceof Picture2D) {
 					if (textAreaWidth > 0 && offsetX > 0 && offsetX + this.positions[i] > textAreaWidth) {
-						offsetY += this.heights[c] * 2;
+						offsetY += ScreenResolution.getScreenYFromMinXY(this.heights[c] * 2);
 						offsetX = 0;
 					}
 					remaining--;
@@ -653,7 +653,7 @@ class Message extends Graphic.Base {
 						offsetX > 0 && textAreaWidth > 0 ? textAreaWidth : undefined,
 					);
 					if (textGraphic.lines.length > 1) {
-						offsetY += (textGraphic.lines.length - 1) * textGraphic.fontSize * 2;
+						offsetY += (textGraphic.lines.length - 1) * textGraphic.getLineHeight();
 						offsetX = textGraphic.lastLineWidth;
 					} else {
 						offsetX += this.positions[i];

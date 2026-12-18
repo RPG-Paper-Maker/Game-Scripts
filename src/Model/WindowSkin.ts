@@ -103,27 +103,31 @@ export class WindowSkin extends Base {
 	}
 
 	/**
+	 * Get the scaling to apply to borders so that they keep their proportions
+	 * when the screen ratio is not the default one.
+	 * @returns {[number, number]} The x and y scaling
+	 */
+	getBorderScale(): [number, number] {
+		const min = Math.min(ScreenResolution.WINDOW_X, ScreenResolution.WINDOW_Y);
+		return [min / ScreenResolution.WINDOW_X, min / ScreenResolution.WINDOW_Y];
+	}
+
+	/**
 	 * Draw the background box.
 	 */
 	drawBoxBackground(background: Rectangle, rect: Rectangle, bordersVisible: boolean = true): void {
-		const bLeft = bordersVisible ? this.borderTopLeft.width : 0;
-		const bTop = bordersVisible ? this.borderTopLeft.height : 0;
-		const bRight = bordersVisible ? this.borderBotRight.width : 0;
-		const bBot = bordersVisible ? this.borderBotRight.height : 0;
+		const [kx, ky] = this.getBorderScale();
+		const bLeft = bordersVisible ? this.borderTopLeft.width * kx : 0;
+		const bTop = bordersVisible ? this.borderTopLeft.height * ky : 0;
+		const bRight = bordersVisible ? this.borderBotRight.width * kx : 0;
+		const bBot = bordersVisible ? this.borderBotRight.height * ky : 0;
 		if (this.backgroundRepeat) {
-			for (
-				let x = rect.x + bLeft, l = rect.x + rect.width - bRight - 1;
-				x < l;
-				x += background.width
-			) {
-				for (
-					let y = rect.y + bTop,
-						m = rect.y + rect.height - bBot - 1;
-					y < m;
-					y += background.height
-				) {
-					const w = x + background.width < l ? background.width : l - x + 1;
-					const h = y + background.height < m ? background.height : m - y + 1;
+			const tileW = background.width * kx;
+			const tileH = background.height * ky;
+			for (let x = rect.x + bLeft, l = rect.x + rect.width - bRight - 1; x < l; x += tileW) {
+				for (let y = rect.y + bTop, m = rect.y + rect.height - bBot - 1; y < m; y += tileH) {
+					const w = x + tileW < l ? tileW : l - x + 1;
+					const h = y + tileH < m ? tileH : m - y + 1;
 					this.drawElement(background, x, y, w, h);
 				}
 			}
@@ -143,64 +147,42 @@ export class WindowSkin extends Base {
 	 */
 	drawBox(rect: Rectangle, selected: boolean, bordersVisible: boolean): void {
 		if (bordersVisible) {
+			const [kx, ky] = this.getBorderScale();
+			const tlW = this.borderTopLeft.width * kx;
+			const tlH = this.borderTopLeft.height * ky;
+			const trW = this.borderTopRight.width * kx;
+			const trH = this.borderTopRight.height * ky;
+			const blW = this.borderBotLeft.width * kx;
+			const blH = this.borderBotLeft.height * ky;
+			const brW = this.borderBotRight.width * kx;
+			const brH = this.borderBotRight.height * ky;
+
 			// Corners
-			this.drawElement(this.borderTopLeft, rect.x, rect.y);
-			this.drawElement(this.borderTopRight, rect.x + rect.width - this.borderTopRight.width, rect.y);
-			this.drawElement(this.borderBotLeft, rect.x, rect.y + rect.height - this.borderBotLeft.height);
-			this.drawElement(
-				this.borderBotRight,
-				rect.x + rect.width - this.borderBotRight.width,
-				rect.y + rect.height - this.borderBotRight.height,
-			);
+			this.drawElement(this.borderTopLeft, rect.x, rect.y, tlW, tlH);
+			this.drawElement(this.borderTopRight, rect.x + rect.width - trW, rect.y, trW, trH);
+			this.drawElement(this.borderBotLeft, rect.x, rect.y + rect.height - blH, blW, blH);
+			this.drawElement(this.borderBotRight, rect.x + rect.width - brW, rect.y + rect.height - brH, brW, brH);
 
 			// Borders
-			let x = rect.x;
-			for (
-				let y = rect.y + this.borderTopLeft.height, l = rect.y + rect.height - this.borderBotLeft.height - 1;
-				y < l;
-				y += this.borderLeft.height
-			) {
-				if (y + this.borderLeft.height < l) {
-					this.drawElement(this.borderLeft, x, y);
-				} else {
-					this.drawElement(this.borderLeft, x, y, this.borderLeft.width, l - y + 1);
-				}
+			const leftW = this.borderLeft.width * kx;
+			const leftH = this.borderLeft.height * ky;
+			for (let y = rect.y + tlH, l = rect.y + rect.height - blH - 1; y < l; y += leftH) {
+				this.drawElement(this.borderLeft, rect.x, y, leftW, y + leftH < l ? leftH : l - y + 1);
 			}
-			x = rect.x + rect.width - this.borderTopRight.width;
-			for (
-				let y = rect.y + this.borderTopLeft.height, l = rect.y + rect.height - this.borderBotLeft.height - 1;
-				y < l;
-				y += this.borderRight.height
-			) {
-				if (y + this.borderRight.height < l) {
-					this.drawElement(this.borderRight, x, y);
-				} else {
-					this.drawElement(this.borderRight, x, y, this.borderRight.width, l - y + 1);
-				}
+			const rightW = this.borderRight.width * kx;
+			const rightH = this.borderRight.height * ky;
+			for (let y = rect.y + tlH, l = rect.y + rect.height - blH - 1; y < l; y += rightH) {
+				this.drawElement(this.borderRight, rect.x + rect.width - trW, y, rightW, y + rightH < l ? rightH : l - y + 1);
 			}
-			let y = rect.y;
-			for (
-				let x = rect.x + this.borderTopLeft.width, l = rect.x + rect.width - this.borderTopRight.width - 1;
-				x < l;
-				x += this.borderTop.width
-			) {
-				if (x + this.borderTop.width < l) {
-					this.drawElement(this.borderTop, x, y);
-				} else {
-					this.drawElement(this.borderTop, x, y, l - x + 1, this.borderTop.height);
-				}
+			const topW = this.borderTop.width * kx;
+			const topH = this.borderTop.height * ky;
+			for (let x = rect.x + tlW, l = rect.x + rect.width - trW - 1; x < l; x += topW) {
+				this.drawElement(this.borderTop, x, rect.y, x + topW < l ? topW : l - x + 1, topH);
 			}
-			y = rect.y + rect.height - this.borderBotLeft.height;
-			for (
-				let x = rect.x + this.borderBotLeft.width, l = rect.x + rect.width - this.borderBotRight.width - 1;
-				x < l;
-				x += this.borderBot.width
-			) {
-				if (x + this.borderBot.width < l) {
-					this.drawElement(this.borderBot, x, y);
-				} else {
-					this.drawElement(this.borderBot, x, y, l - x + 1, this.borderBot.height);
-				}
+			const botW = this.borderBot.width * kx;
+			const botH = this.borderBot.height * ky;
+			for (let x = rect.x + blW, l = rect.x + rect.width - brW - 1; x < l; x += botW) {
+				this.drawElement(this.borderBot, x, rect.y + rect.height - blH, x + botW < l ? botW : l - x + 1, botH);
 			}
 		}
 
@@ -216,8 +198,9 @@ export class WindowSkin extends Base {
 	 */
 	drawArrowTarget(frame: number, x: number, y: number, positionResize: boolean = false): void {
 		const width = this.arrowTargetSelection.width / Data.Systems.FRAMES;
+		this.picture.stretch = false;
 		this.picture.draw({
-			x: x - width * 0.75,
+			x: x - (positionResize ? width * 0.75 * this.getBorderScale()[0] : ScreenResolution.getScreenMinXY(width * 0.75)),
 			y,
 			w: width * 1.5,
 			h: this.arrowTargetSelection.height * 1.5,
@@ -227,6 +210,15 @@ export class WindowSkin extends Base {
 			sh: this.arrowTargetSelection.height,
 			positionResize,
 		});
+		this.picture.stretch = true;
+	}
+
+	/**
+	 *  Get the height of the arrow for end of messages.
+	 *  @returns {number}
+	 */
+	getArrowMessageHeight(): number {
+		return this.arrowEndMessage.height * 1.5 * this.getBorderScale()[1];
 	}
 
 	/**
@@ -234,8 +226,9 @@ export class WindowSkin extends Base {
 	 */
 	drawArrowMessage(frame: number, x: number, y: number): void {
 		const width = this.arrowEndMessage.width / Data.Systems.FRAMES;
+		this.picture.stretch = false;
 		this.picture.draw({
-			x: x - width * 0.75,
+			x: x - width * 0.75 * this.getBorderScale()[0],
 			y,
 			w: width * 1.5,
 			h: this.arrowEndMessage.height * 1.5,
@@ -245,6 +238,7 @@ export class WindowSkin extends Base {
 			sh: this.arrowEndMessage.height,
 			positionResize: true,
 		});
+		this.picture.stretch = true;
 	}
 
 	/**
@@ -334,7 +328,7 @@ export class WindowSkin extends Base {
 	 *  Draw a damage number.
 	 */
 	drawDamagesNumber(damage: number, x: number, y: number, rect: Rectangle, zoom: number): [number, number] {
-		const digits = String(damage).split('').map(Number);
+		const digits = String(damage).replace('-', '').split('').map(Number);
 		const width = rect.width / 10;
 		const height = rect.height;
 		const scaledZoom = zoom * 1.5;
