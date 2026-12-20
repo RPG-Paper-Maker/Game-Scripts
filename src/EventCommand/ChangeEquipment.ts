@@ -27,6 +27,7 @@ class ChangeEquipment extends Base {
 	public heInstanceID: Model.DynamicValue;
 	public groupIndex: number;
 	public isApplyInInventory: boolean;
+	public isIgnoreRestrictions: boolean;
 
 	constructor(command: any[]) {
 		super();
@@ -49,6 +50,7 @@ class ChangeEquipment extends Base {
 				break;
 		}
 		this.isApplyInInventory = Utils.numberToBool(command[iterator.i++]);
+		this.isIgnoreRestrictions = Utils.numberToBool(command[iterator.i++]);
 	}
 
 	/**
@@ -81,7 +83,10 @@ class ChangeEquipment extends Base {
 				}
 				item = new Item(kind, weaponArmorID, 0);
 			}
-			if (!item.system.getType().equipments[equipmentID] || !target.canEquipWeaponArmor(item, false)) {
+			if (
+				!this.isIgnoreRestrictions &&
+				(!item.system.getType().equipments[equipmentID] || !target.canEquipWeaponArmor(item, false))
+			) {
 				console.warn(
 					`Change equipment: ${target.name} cannot equip "${item.system.name()}" in equipment slot ${equipmentID} (forbidden)`,
 				);
