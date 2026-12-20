@@ -1227,8 +1227,7 @@ class MapObject {
 			this.updateAngle(angle);
 		} else {
 			this.mesh = null;
-			this.boundingBoxSettings =
-				this.currentState !== null && this.isNone() ? { b: [[0, 0.5, 0, 1, 1, 1, 0, 0, 0]], squares: [] } : null;
+			this.boundingBoxSettings = null;
 			this.landCollision = null;
 			this.landCollisions = [];
 			this.speed =
@@ -1242,9 +1241,6 @@ class MapObject {
 					: Data.Systems.getFrequency(this.currentStateInstance.frequencyID);
 			this.width = 0;
 			this.height = 0;
-			if (this.boundingBoxSettings) {
-				this.updateBB(this.position);
-			}
 		}
 		this.updateTriggerBB(this.position);
 
@@ -1553,9 +1549,7 @@ class MapObject {
 			this.updateTriggerBB(position);
 			return;
 		}
-		const isNone = this.isNone();
 		if (
-			!isNone &&
 			this.currentStateInstance.graphicKind !== ELEMENT_MAP_KIND.OBJECT_3D &&
 			this.currentStateInstance.graphicID !== 0
 		) {
@@ -1566,9 +1560,8 @@ class MapObject {
 		}
 		this.removeBBFromScene();
 		const isSprite =
-			!isNone &&
-			(this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX ||
-				this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FACE);
+			this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX ||
+			this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FACE;
 		if (isSprite) {
 			this.boundingBoxSettings.b = [];
 			for (let i = 0, l = this.boundingBoxSettings.squares.length; i < l; i++) {
@@ -1583,14 +1576,6 @@ class MapObject {
 			return;
 		}
 		let box: THREE.Mesh<CustomGeometry, THREE.Material | THREE.Material[]>;
-		if (isNone) {
-			box = Manager.Collisions.createBox();
-			this.updateMeshBBPosition(box, this.boundingBoxSettings.b[0], position);
-			this.meshBoundingBox.push(box);
-			this.addBBToScene();
-			this.updateTriggerBB(position);
-			return;
-		}
 		switch (this.currentStateInstance.graphicKind) {
 			case ELEMENT_MAP_KIND.SPRITES_FIX:
 			case ELEMENT_MAP_KIND.SPRITES_FACE: {
@@ -1655,19 +1640,7 @@ class MapObject {
 		if (!mesh) {
 			return;
 		}
-		if (this.isNone()) {
-			Manager.Collisions.applyBoxSpriteTransforms(mesh, [
-				position.x + bbSettings[0],
-				position.y + bbSettings[1],
-				position.z + bbSettings[2],
-				bbSettings[3],
-				bbSettings[4],
-				bbSettings[5],
-				0,
-				0,
-				0,
-			]);
-		} else if (this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX) {
+		if (this.currentStateInstance.graphicKind === ELEMENT_MAP_KIND.SPRITES_FIX) {
 			const offsetX = this.currentScale.x * bbSettings[0];
 			const offsetY = this.currentScale.y * bbSettings[1];
 			const offsetZ = this.currentScale.z * bbSettings[2];
