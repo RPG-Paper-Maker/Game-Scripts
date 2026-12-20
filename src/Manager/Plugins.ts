@@ -95,7 +95,15 @@ class Plugins {
 	 */
 	static executeCommand(pluginID: number, commandID: number, args: any[]) {
 		const plugin = this.fetch(this.pluginsNames[pluginID]);
-		plugin.commands[plugin.commandsNames.get(commandID)].apply(this, args);
+		const commandName = plugin.commandsNames.get(commandID);
+		const command = plugin.commands[commandName];
+		if (typeof command !== 'function') {
+			throw new Error(
+				`Plugin command error: "${commandName ?? commandID}" of plugin "${plugin.name}" was not registered. ` +
+					`The plugin code must call Manager.Plugins.registerCommand("${plugin.name}", "${commandName}", ...).`,
+			);
+		}
+		command.apply(this, args);
 	}
 
 	/**
