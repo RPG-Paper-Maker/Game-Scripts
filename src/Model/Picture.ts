@@ -195,8 +195,8 @@ class Picture extends Base {
 
 	/** Read collisions from image. */
 	readCollisionsImage(image: HTMLImageElement): void {
-		this.width = Math.floor(image.width / Data.Systems.SQUARE_SIZE);
-		this.height = Math.floor(image.height / Data.Systems.SQUARE_SIZE);
+		this.width = Math.floor((image?.width || 0) / Data.Systems.SQUARE_SIZE);
+		this.height = Math.floor((image?.height || 0) / Data.Systems.SQUARE_SIZE);
 		this.readCollisions();
 	}
 
@@ -233,7 +233,7 @@ class Picture extends Base {
 
 	/** Get collision at x, y position. */
 	getCollisionAtPos(x: number, y: number): CollisionSquare | undefined {
-		return this.collisions[x + y * this.width];
+		return this.collisions?.[x + y * this.width];
 	}
 
 	/** Get collision by index. */
