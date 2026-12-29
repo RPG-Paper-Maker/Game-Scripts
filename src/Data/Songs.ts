@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { Paths, Platform, SONG_KIND, TITLE_COMMAND_KIND } from '../Common';
+import { Constants, Paths, Platform, SONG_KIND, TITLE_COMMAND_KIND, Utils } from '../Common';
 import { MapPropertiesJSON, PlaySong, PlaySongJSON, Song, SongJSON } from '../Model';
 import { Data, Scene } from '../index';
 import { Base } from './Base';
@@ -115,6 +115,7 @@ export class Songs {
 	private static async readSelected(selected?: Map<SONG_KIND, Set<number>>): Promise<void> {
 		const json = (await Platform.parseFileJSON(Paths.FILE_SONGS)) as SongsJSON;
 		const songs = new Map<SONG_KIND, Map<number, Song>>();
+		const toLoad: Song[] = [];
 		for (const jsonHash of json.list) {
 			const k = jsonHash.k;
 			const jsonList = jsonHash.v;
@@ -124,11 +125,12 @@ export class Songs {
 				if (selected && !selected.get(k)?.has(id)) continue;
 				const song = new Song(jsonSong);
 				song.kind = k;
-				await song.checkBase64();
 				list.set(id, song);
+				toLoad.push(song);
 			}
 			songs.set(k, list);
 		}
+		await Utils.forEachConcurrent(toLoad, Constants.ASSETS_LOADING_CONCURRENCY, (song) => song.checkBase64());
 		this.list = songs;
 		this.loadIntros(songs).catch(console.error);
 	}

@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { Paths, Platform, SONG_KIND, Utils } from '../Common';
+import { IO, Paths, Platform, SONG_KIND, Utils } from '../Common';
 import { SongIntro } from '../Core';
 import { Data } from '../index';
 import { Base } from './Base';
@@ -23,6 +23,7 @@ export type SongJSON = {
 	br?: boolean;
 	d?: string;
 	base64?: string;
+	protected?: string;
 };
 
 /**
@@ -35,6 +36,7 @@ export class Song extends Base {
 	public isBR: boolean;
 	public dlc: string;
 	public base64: string;
+	public protectedName: string;
 	public howl: typeof Howl;
 	public intro: Promise<AudioBuffer | null> | null = null;
 
@@ -133,10 +135,12 @@ export class Song extends Base {
 	}
 
 	/**
-	 * Load the song as a base64 string when not on desktop and not br.
+	 * Load the song as a base64 string when protected, or when not on desktop and not br.
 	 */
 	async checkBase64(): Promise<void> {
-		if (!Platform.IS_DESKTOP && !this.isBR && Platform.WEB_DEV) {
+		if (this.protectedName) {
+			this.base64 = await IO.loadProtectedAsset(this.protectedName);
+		} else if (!Platform.IS_DESKTOP && !this.isBR && Platform.WEB_DEV) {
 			this.base64 = await Platform.loadFile(
 				`${Platform.ROOT_DIRECTORY}${Song.getLocalFolder(this.kind)}/${this.name}`,
 			);
@@ -152,5 +156,6 @@ export class Song extends Base {
 		this.isBR = json.br;
 		this.dlc = Utils.valueOrDefault(json.d, '');
 		this.base64 = json.base64;
+		this.protectedName = Utils.valueOrDefault(json.protected, '');
 	}
 }

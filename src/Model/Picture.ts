@@ -9,7 +9,7 @@
         http://rpg-paper-maker.com/index.php/eula.
 */
 
-import { Paths, PICTURE_KIND, Platform, SONG_KIND, Utils } from '../Common';
+import { IO, Paths, PICTURE_KIND, Platform, SONG_KIND, Utils } from '../Common';
 import { CollisionSquare, CollisionSquareJSON, Picture2D, Rectangle } from '../Core';
 import { Data } from '../index';
 import { Base } from './Base';
@@ -21,6 +21,7 @@ export type PictureJSON = {
 	br: boolean;
 	d?: string;
 	base64?: string;
+	protected?: string;
 	col?: CollisionJSON[];
 	fts?: TerrainSoundJSON[];
 	rcol?: boolean;
@@ -53,6 +54,7 @@ class Picture extends Base {
 	public isBR: boolean;
 	public dlc: string;
 	public base64: string;
+	public protectedName: string;
 	public jsonCollisions: CollisionJSON[];
 	public terrainSounds: Map<number, PlaySong[]>;
 	public terrainSoundIndexes: Map<number, number>;
@@ -324,10 +326,12 @@ class Picture extends Base {
 	}
 
 	/**
-	 * Load the picture as a base64 string when not on desktop and not br.
+	 * Load the picture as a base64 string when protected, or when not on desktop and not br.
 	 */
 	async checkBase64(): Promise<void> {
-		if (!Platform.IS_DESKTOP && !this.isBR && Platform.WEB_DEV) {
+		if (this.protectedName) {
+			this.base64 = await IO.loadProtectedAsset(this.protectedName);
+		} else if (!Platform.IS_DESKTOP && !this.isBR && Platform.WEB_DEV) {
 			this.base64 = await Platform.loadFile(
 				`${Platform.ROOT_DIRECTORY}${Picture.getLocalFolder(this.kind)}/${this.name}`,
 			);
@@ -398,6 +402,7 @@ class Picture extends Base {
 		this.isBR = json.br;
 		this.dlc = Utils.valueOrDefault(json.d, '');
 		this.base64 = json.base64;
+		this.protectedName = Utils.valueOrDefault(json.protected, '');
 		this.jsonCollisions = Utils.valueOrDefault(json.col, []);
 		this.terrainSounds = new Map();
 		this.terrainSoundIndexes = new Map();

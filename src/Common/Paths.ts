@@ -34,6 +34,9 @@ export class Paths {
 	/** Protection flag file. */
 	static readonly FILE_PROTECT = Platform.ROOT_DIRECTORY + '.protect';
 
+	/** Folder of the protected assets content (one file per asset). */
+	static readonly PROTECTED = Platform.ROOT_DIRECTORY + 'Protected/';
+
 	// -------------------------------------------------------------------------
 	// Data JSON files
 	// -------------------------------------------------------------------------

@@ -10,6 +10,8 @@
 */
 
 import { Data } from '..';
+import { AssetProtection } from './AssetProtection';
+import { Paths } from './Paths';
 import { Platform } from './Platform';
 import { JsonType } from './Types';
 
@@ -64,6 +66,29 @@ export class IO {
 		} catch {
 			console.warn(`Failed to parse JSON file: ${url}`);
 			return {};
+		}
+	}
+
+	/**
+	 * Load a protected asset as a data URL.
+	 * @param name - The protected file name.
+	 */
+	static async loadProtectedAsset(name: string): Promise<string> {
+		try {
+			const response = await fetch(Paths.PROTECTED + name);
+			if (!response.ok && response.status !== 0) {
+				throw new Error(`status ${response.status}`);
+			}
+			const blob = AssetProtection.decode(await response.arrayBuffer());
+			return await new Promise<string>((resolve, reject) => {
+				const reader = new FileReader();
+				reader.onload = () => resolve(reader.result as string);
+				reader.onerror = () => reject(reader.error);
+				reader.readAsDataURL(blob);
+			});
+		} catch (e) {
+			console.warn(`Failed to load protected asset: ${name}`, e);
+			return '';
 		}
 	}
 

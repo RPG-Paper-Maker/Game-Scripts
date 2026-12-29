@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { CUSTOM_SHAPE_KIND, Paths, Platform, Utils } from '../Common';
+import { CUSTOM_SHAPE_KIND, IO, Paths, Platform, Utils } from '../Common';
 import { CustomGeometry } from '../Core';
 import { Data, Manager } from '../index';
 import { Base } from './Base';
@@ -25,6 +25,7 @@ export type ShapeJSON = {
 	br: boolean;
 	d?: string;
 	base64?: string;
+	protected?: string;
 };
 
 /**
@@ -52,6 +53,7 @@ export class Shape extends Base {
 	public isBR: boolean;
 	public dlc: string;
 	public base64: string;
+	public protectedName: string;
 	public mesh: THREE.Mesh<CustomGeometry, THREE.Material | THREE.Material[]>;
 	public geometry: ParsedGeometry | null = null;
 	public gltfScene: THREE.Group | null = null;
@@ -264,12 +266,13 @@ export class Shape extends Base {
 		if (this.kind === CUSTOM_SHAPE_KIND.GLTF) {
 			const url = this.getPath();
 			try {
-				const response = await fetch(url);
+				const response = await fetch(this.base64 || url);
 				const buffer = await response.arrayBuffer();
 				const result = await Shape.parseGLTF(buffer, 1, url.substring(0, url.lastIndexOf('/') + 1));
 				this.geometry = result.geometryData;
 				this.gltfScene = result.scene;
 				this.gltfAnimations = result.animations;
+				this.base64 = '';
 			} catch {
 				const error = `Could not load ${url}`;
 				if (Data.Systems.ignoreAssetsLoadingErrors) {
@@ -344,10 +347,12 @@ export class Shape extends Base {
 	}
 
 	/**
-	 * Load the shape as a base64 string when not on desktop and not br.
+	 * Load the shape as a base64 string when protected, or when not on desktop and not br.
 	 */
 	async checkBase64(): Promise<void> {
-		if (!Platform.IS_DESKTOP && !this.isBR && Platform.WEB_DEV) {
+		if (this.protectedName) {
+			this.base64 = await IO.loadProtectedAsset(this.protectedName);
+		} else if (!Platform.IS_DESKTOP && !this.isBR && Platform.WEB_DEV) {
 			this.base64 = await Platform.loadFile(
 				`${Platform.ROOT_DIRECTORY}${Shape.getLocalFolder(this.kind)}/${this.name}`,
 			);
@@ -363,5 +368,6 @@ export class Shape extends Base {
 		this.isBR = json.br;
 		this.dlc = Utils.valueOrDefault(json.d, '');
 		this.base64 = json.base64;
+		this.protectedName = Utils.valueOrDefault(json.protected, '');
 	}
 }
