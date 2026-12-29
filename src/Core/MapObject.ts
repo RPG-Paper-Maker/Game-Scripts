@@ -2335,7 +2335,13 @@ class MapObject {
 		if (!objectData) return;
 		const shape = Data.Shapes.get(CUSTOM_SHAPE_KIND.GLTF, objectData.gltfID);
 		if (!shape?.gltfAnimations?.length) return;
-		const animIndex = this.moving ? objectData.moveAnimationIndex : objectData.stopAnimationIndex;
+		const animIndex = this.moving
+			? this.currentStateInstance.moveAnimation
+				? objectData.moveAnimationIndex
+				: -1
+			: this.currentStateInstance.stopAnimation
+				? objectData.stopAnimationIndex
+				: -1;
 		if (animIndex === this._currentGltfAnimIndex) return;
 		this._currentGltfAnimIndex = animIndex;
 		this.animationMixer.stopAllAction();
