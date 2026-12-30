@@ -363,12 +363,13 @@ class BattleInitialize {
 		let offset: number;
 		this.battle.sceneMap.camera.forceNoHide = true;
 		if (this.battle.transitionZoom) {
+			const zoomDistance = Math.min(Scene.Battle.START_CAMERA_DISTANCE, this.battle.mapCameraDistance);
 			this.battle.sceneMap.camera.distance =
-				(this.battle.mapCameraDistance - Scene.Battle.START_CAMERA_DISTANCE) *
+				(this.battle.mapCameraDistance - zoomDistance) *
 					(1 - (new Date().getTime() - this.battle.time) / Scene.Battle.TRANSITION_ZOOM_TIME) +
-				Scene.Battle.START_CAMERA_DISTANCE;
-			if (this.battle.sceneMap.camera.distance <= Scene.Battle.START_CAMERA_DISTANCE) {
-				this.battle.sceneMap.camera.distance = Scene.Battle.START_CAMERA_DISTANCE;
+				zoomDistance;
+			if (this.battle.sceneMap.camera.distance <= zoomDistance) {
+				this.battle.sceneMap.camera.distance = zoomDistance;
 				this.battle.transitionZoom = false;
 				this.battle.updateBackgroundColor();
 				this.battle.time = new Date().getTime();

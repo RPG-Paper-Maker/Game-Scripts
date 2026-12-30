@@ -126,7 +126,9 @@ class TeleportObject extends Base {
 				}
 			} else if (this.transitionStart === 2) {
 				if (Scene.Map.current.camera.distance > 0) {
-					Scene.Map.current.camera.distance = 1 + (1 - coef) * (currentState.distance - 1);
+					const zoomDistance = Math.min(1, currentState.distance);
+					Scene.Map.current.camera.distance =
+						zoomDistance + (1 - coef) * (currentState.distance - zoomDistance);
 				}
 			}
 			if (coef < 1) {
@@ -219,7 +221,7 @@ class TeleportObject extends Base {
 			if (!currentState.transitioning) {
 				currentState.frame.reset();
 				if (this.transitionEnd === 2 && currentState.distance !== null) {
-					Scene.Map.current.camera.distance = 1;
+					Scene.Map.current.camera.distance = Math.min(1, currentState.distance);
 				}
 			}
 			currentState.endTransition = true;
@@ -237,7 +239,7 @@ class TeleportObject extends Base {
 						Scene.Map.current.camera.distance !== undefined
 					) {
 						currentState.distance = Scene.Map.current.camera.distance;
-						Scene.Map.current.camera.distance = 1;
+						Scene.Map.current.camera.distance = Math.min(1, currentState.distance);
 					} else {
 						return 0;
 					}
