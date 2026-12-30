@@ -280,12 +280,12 @@ export class Effect extends Base {
 				battler.tempIsDamagesCritical = null;
 				continue;
 			}
-			this.canSkip = false;
 			if (this.skillItem && !this.skillItem.isPossible(target, false)) {
 				battler.tempIsDamagesMiss = null;
 				battler.tempIsDamagesCritical = null;
 				continue;
 			}
+			this.canSkip = false;
 			let damage = 0;
 			let damageName = '';
 			let miss = false;
@@ -462,7 +462,10 @@ export class Effect extends Base {
 		for (const battler of Scene.Map.current.targets) {
 			const target = battler.player;
 			const id = this.statusID.getValue() as number;
-			if (!this.isAddStatus && !target.hasStatus(id)) {
+			const isSkipped = this.isAddStatus
+				? target.isDead() && this.skillItem && !this.skillItem.isPossible(target, false)
+				: !target.hasStatus(id);
+			if (isSkipped) {
 				battler.damages = null;
 				battler.isDamagesMiss = false;
 				battler.isDamagesCritical = false;
