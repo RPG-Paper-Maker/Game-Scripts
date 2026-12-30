@@ -11,9 +11,9 @@
 
 import { ALIGN, Constants, PICTURE_KIND, ScreenResolution } from '../Common';
 import { Frame, Picture2D, Player } from '../Core';
-import { Status } from '../Core/Status';
 import { Data, Graphic, Manager, Model } from '../index';
 import { Base } from './Base';
+import { StatusList } from './StatusList';
 
 /** @class
  *  The graphic displaying all the stats in the player description state menu.
@@ -36,6 +36,7 @@ class PlayerDescription extends Base {
 	public battlerFrame: Frame;
 	public listStatsProgression: Graphic.Text[];
 	public maxLength: number;
+	public graphicStatus: StatusList;
 
 	constructor(player: Player) {
 		super();
@@ -87,6 +88,9 @@ class PlayerDescription extends Base {
 				j++;
 			}
 		}
+
+		// Status
+		this.graphicStatus = new StatusList(this.player.status);
 
 		// Battler
 		this.battler = Data.Pictures.getPictureCopy(PICTURE_KIND.BATTLERS, player.getBattlerID());
@@ -172,6 +176,14 @@ class PlayerDescription extends Base {
 	}
 
 	/**
+	 *  Update the status icons scroll.
+	 */
+	updateStatus() {
+		this.graphicStatus.statusList = this.player.status;
+		this.graphicStatus.update();
+	}
+
+	/**
 	 *  Drawing the statistic progression.
 	 *  @param {number} x - The x position to draw graphic
 	 *  @param {number} y - The y position to draw graphic
@@ -237,8 +249,9 @@ class PlayerDescription extends Base {
 		this.graphicLevelName.draw(xLevelName, yName, 0, 0);
 		const xLevel = xLevelName + this.graphicLevelName.textWidth;
 		this.graphicLevel.draw(xLevel, yName, 0, 0);
-		const xStatus = xLevel + this.graphicLevel.textWidth;
-		Status.drawList(this.player.status, xStatus, yName);
+		const xStatus = xLevel + this.graphicLevel.textWidth + ScreenResolution.getScreenX(Constants.MEDIUM_SPACE);
+		this.graphicStatus.statusList = this.player.status;
+		this.graphicStatus.draw(xStatus, yName, x + w - xStatus, 0);
 		this.graphicClass.draw(xCharacter, yClass, 0, 0);
 		let yDescription = yExp;
 		if (this.graphicExpName !== null) {

@@ -29,6 +29,7 @@ export * from './SkipHold';
 export * from './SpinBox';
 export * from './Statistic';
 export * from './StatisticProgression';
+export * from './StatusList';
 export * from './Text';
 export * from './TextIcon';
 export * from './TimeCurrencies';

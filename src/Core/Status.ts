@@ -10,7 +10,7 @@
 */
 
 import { Data, Model } from '..';
-import { ALIGN, Constants, DYNAMIC_VALUE_KIND, PICTURE_KIND, ScreenResolution } from '../Common';
+import { ALIGN, DYNAMIC_VALUE_KIND, PICTURE_KIND, ScreenResolution } from '../Common';
 import { Battler } from './Battler';
 import { Picture2D } from './Picture2D';
 
@@ -56,31 +56,38 @@ class Status {
 	 *  @param {Align} [align=ALIGN.LEFT]
 	 */
 	static drawList(statusList: Status[], x: number, y: number, align = ALIGN.LEFT) {
-		const l = statusList.length;
-		const iconSize = ScreenResolution.getScreenMinXY(Data.Systems.iconsSize);
-		let totalWidth = l * iconSize;
-		let s: Status;
-		if (l > 1) {
-			totalWidth += (l - 1) * ScreenResolution.getScreenX(Constants.MEDIUM_SPACE);
-		}
-		let xOffset: number = 0;
+		const size = Status.getIconSize();
+		const step = size + Status.getIconSpacing();
+		const totalWidth = Math.max(0, statusList.length * step - Status.getIconSpacing());
 		switch (align) {
-			case ALIGN.LEFT:
-				totalWidth = 0;
-				break;
 			case ALIGN.CENTER:
-				totalWidth /= 2;
+				x -= totalWidth / 2;
+				break;
+			case ALIGN.RIGHT:
+				x -= totalWidth;
 				break;
 		}
-		const originalSize = ScreenResolution.getScreenMinXY(Data.Systems.iconsSize);
-		for (let i = 0, l = statusList.length; i < l; i++) {
-			s = statusList[i];
-			xOffset += iconSize;
-			s.draw(
-				x - totalWidth + xOffset + ScreenResolution.getScreenX(i * Constants.MEDIUM_SPACE) - iconSize,
-				y - originalSize,
-			);
+		for (const [i, status] of statusList.entries()) {
+			status.draw(x + i * step, y - (size * 2) / 3);
 		}
+	}
+
+	/**
+	 *  Get the size of a status icon in screen pixels.
+	 *  @static
+	 *  @returns {number}
+	 */
+	static getIconSize(): number {
+		return ScreenResolution.getScreenMinXY(Data.Systems.iconsSize * Data.Systems.statusIconsScale);
+	}
+
+	/**
+	 *  Get the space between two status icons in screen pixels.
+	 *  @static
+	 *  @returns {number}
+	 */
+	static getIconSpacing(): number {
+		return ScreenResolution.getScreenMinXY(Data.Systems.statusIconsSpacing);
 	}
 
 	/**
@@ -133,7 +140,7 @@ class Status {
 	 *  @param {number} y - The y position
 	 */
 	draw(x: number, y: number) {
-		const iconSize = ScreenResolution.getScreenMinXY(Data.Systems.iconsSize) * 1.5;
+		const iconSize = Data.Systems.iconsSize * Data.Systems.statusIconsScale;
 		this.picture.draw({
 			x: x,
 			y: y,

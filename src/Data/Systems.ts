@@ -113,6 +113,8 @@ export type SystemsJSON = {
 	facesetScalingWidth?: number;
 	facesetScalingHeight?: number;
 	iconsSize?: number;
+	statusIconsScale?: number;
+	statusIconsSpacing?: number;
 	enterNameTable?: string[][];
 };
 
@@ -185,6 +187,8 @@ export class Systems {
 	public static facesetScalingWidth: number;
 	public static facesetScalingHeight: number;
 	public static iconsSize: number;
+	public static statusIconsScale: number;
+	public static statusIconsSpacing: number;
 	public static saveSlots: number;
 	public static modelHero: MapObject;
 	public static ignoreAssetsLoadingErrors: boolean;
@@ -507,6 +511,8 @@ export class Systems {
 
 		// Icons size
 		this.iconsSize = Utils.valueOrDefault(json.iconsSize, 16);
+		this.statusIconsScale = Utils.valueOrDefault(json.statusIconsScale, 1.5);
+		this.statusIconsSpacing = Utils.valueOrDefault(json.statusIconsSpacing, 8);
 
 		// Enter name menu options
 		this.enterNameTable = json.enterNameTable;

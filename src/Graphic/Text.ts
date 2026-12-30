@@ -157,6 +157,7 @@ class Text extends Base {
 	resize() {
 		super.resize();
 		this.setFontSize(this.oFontSize);
+		this.measureText();
 	}
 
 	/**

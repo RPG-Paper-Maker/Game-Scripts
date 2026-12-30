@@ -145,6 +145,7 @@ class Menu extends MenuBase {
 		for (let i = 0, l = this.windowChoicesTeam.listWindows.length; i < l; i++) {
 			graphic = <Graphic.Player>this.windowChoicesTeam.listWindows[i].content;
 			graphic.updateBattler();
+			graphic.updateStatus();
 			graphic.update();
 		}
 	}

@@ -14,6 +14,7 @@ import { Frame, Picture2D, Rectangle } from '../Core';
 import { Status } from '../Core/Status';
 import { Core, Data, Graphic, Manager, Model } from '../index';
 import { Base } from './Base';
+import { StatusList } from './StatusList';
 
 /** @class
  *  The graphic displaying the player minimal stats informations.
@@ -37,6 +38,7 @@ class Player extends Base {
 	public battler: Picture2D;
 	public battlerFrame: Frame;
 	public graphicLevelUp: Graphic.Text;
+	public graphicStatus: StatusList;
 	public displayNameLevel: boolean;
 	public graphicStatShort: Graphic.Text;
 	public isMainMenu: boolean;
@@ -115,8 +117,11 @@ class Player extends Base {
 			}
 		}
 		for (graphic of this.listStatistics) {
-			graphic.maxStatNamesLength = this.maxStatNamesLength;
+			graphic.setMaxStatNamesLength(this.maxStatNamesLength);
 		}
+
+		// Status
+		this.graphicStatus = new StatusList(this.player.status);
 
 		// Faceset
 		this.faceset = Data.Pictures.getPictureCopy(PICTURE_KIND.FACESETS, player.getFacesetID(useTemporaryGraphics));
@@ -241,6 +246,14 @@ class Player extends Base {
 	}
 
 	/**
+	 *  Update the status icons scroll.
+	 */
+	updateStatus() {
+		this.graphicStatus.statusList = this.player.status;
+		this.graphicStatus.update();
+	}
+
+	/**
 	 *  Update stat short.
 	 *  @param {number} equipmentID
 	 *  @param {System.CommonSkillItem} weaponArmor
@@ -362,15 +375,15 @@ class Player extends Base {
 		this.graphicLevelName.draw(xLevelName, yName, 0, 0);
 		const xLevel = xLevelName + this.graphicLevelName.textWidth;
 		this.graphicLevel.draw(xLevel, yName, 0, 0);
-		const xStatus = xLevel + this.graphicLevel.textWidth;
-		if (this.player.status.length > 0) {
-			Status.drawList(this.player.status, xStatus, yName);
-		}
+		const xStatus = xLevel + this.graphicLevel.textWidth + ScreenResolution.getScreenX(Constants.MEDIUM_SPACE);
+		const statAreaW = ScreenResolution.getScreenX(125);
+		const xStat = x + w - statAreaW - ScreenResolution.getScreenX(Constants.HUGE_SPACE);
+		const xStatusEnd = this.isMainMenu ? xStat - ScreenResolution.getScreenX(Constants.MEDIUM_SPACE) : x + w;
+		this.graphicStatus.statusList = this.player.status;
+		this.graphicStatus.draw(xStatus, yName, xStatusEnd - xStatus, 0);
 
 		// Right stats
 		if (this.isMainMenu) {
-			const statAreaW = ScreenResolution.getScreenX(125);
-			const xStat = x + w - statAreaW - ScreenResolution.getScreenX(Constants.HUGE_SPACE);
 			let i: number, l: number, yStat: number;
 			for (i = 0, l = this.listStatistics.length; i < l; i++) {
 				yStat = yName + ScreenResolution.getScreenY(i * 30);
@@ -432,12 +445,16 @@ class Player extends Base {
 		this.graphicName.draw(x + xOffset, yName, 0, 0);
 		this.graphicLevelName.draw(xLevelName + xOffset, yName, 0, 0);
 		this.graphicLevel.draw(xLevel + xOffset, yName, 0, 0);
-		Status.drawList(this.player.status, firstLineLength + xOffset, yName);
 		const yStats = yName + ScreenResolution.getScreenY(30);
-
-		// Stats
 		const facesetScreenW = ScreenResolution.getScreenMinXY(facesetWidth);
 		const statW = w - facesetScreenW;
+		const xStatus = firstLineLength + xOffset + ScreenResolution.getScreenX(Constants.MEDIUM_SPACE);
+		const isFacesetOnLine =
+			!this.reverse && !this.faceset.empty && this.faceset.y < yName + Status.getIconSize() / 2;
+		this.graphicStatus.statusList = this.player.status;
+		this.graphicStatus.draw(xStatus, yName, x + (isFacesetOnLine ? statW : w) - xStatus, 0);
+
+		// Stats
 		let i: number, l: number, xStat: number, yStat: number;
 		for (i = 0, l = this.listStatistics.length; i < l; i++) {
 			xStat = x + xOffset;

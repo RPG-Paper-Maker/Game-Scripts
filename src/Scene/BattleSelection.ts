@@ -220,6 +220,9 @@ class BattleSelection {
 		if (window === this.battle.windowUserInformations) {
 			window.setX(ScreenResolution.SCREEN_X - width);
 		}
+		if (window.content !== graphicPlayer) {
+			graphicPlayer.graphicStatus.resetScroll();
+		}
 		window.content = graphicPlayer;
 		window.content.update();
 		Manager.Stack.requestPaintHUD = true;
@@ -614,6 +617,12 @@ class BattleSelection {
 		this.battle.windowChoicesBattleCommands.update();
 		this.battle.windowChoicesItems.update();
 		this.battle.windowChoicesSkills.update();
+		const graphicUser = <Graphic.Player>this.battle.windowUserInformations.content;
+		const graphicTarget = <Graphic.Player>this.battle.windowTargetInformations.content;
+		graphicUser?.updateStatus();
+		if (this.battle.subStep === 2 && graphicTarget !== graphicUser) {
+			graphicTarget?.updateStatus();
+		}
 		if (this.battle.subStep === 1) {
 			switch (this.battle.battleCommandKind) {
 				case EFFECT_SPECIAL_ACTION_KIND.OPEN_SKILLS:

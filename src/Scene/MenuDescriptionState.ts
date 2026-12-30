@@ -166,7 +166,9 @@ class MenuDescriptionState extends MenuBase {
 		if (this.windowChoicesTabs.update()) {
 			this.synchronize();
 		}
-		(<Graphic.PlayerDescription>this.windowInformation.content).updateBattler();
+		const graphic = <Graphic.PlayerDescription>this.windowInformation.content;
+		graphic.updateBattler();
+		graphic.updateStatus();
 	}
 
 	/**

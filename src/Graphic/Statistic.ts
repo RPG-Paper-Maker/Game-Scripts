@@ -25,6 +25,7 @@ class Statistic extends Base {
 	public graphicName: Graphic.Text;
 	public graphicValue: Graphic.Text;
 	public pictureBar: Model.Picture;
+	public oMaxStatNamesLength: number;
 	public maxStatNamesLength: number;
 
 	constructor(player: Core.Player, statistic: Model.Statistic, offsetStat?: number) {
@@ -32,21 +33,27 @@ class Statistic extends Base {
 		this.player = player;
 		this.statistic = statistic;
 		this.graphicName = new Graphic.Text(statistic.name());
-		this.maxStatNamesLength = 0;
-		if (offsetStat === undefined) {
-			this.graphicName.measureText();
-			if (this.graphicName.textWidth > this.maxStatNamesLength) {
-				this.maxStatNamesLength = this.graphicName.textWidth;
-			}
-		} else {
-			this.maxStatNamesLength = offsetStat;
-		}
+		this.setMaxStatNamesLength(offsetStat === undefined ? this.graphicName.textWidth : offsetStat);
 		let txt = String(this.player[statistic.abbreviation]);
 		if (!statistic.isFix) {
 			txt += '/' + this.player[statistic.getMaxAbbreviation()];
 			this.pictureBar = Data.Pictures.get(PICTURE_KIND.BARS, this.statistic.pictureBarID);
 		}
 		this.graphicValue = new Graphic.Text(txt, { align: ALIGN.RIGHT });
+	}
+
+	/**
+	 *  Set the max length of the statistics names.
+	 *  @param {number} length - The length in screen pixels
+	 */
+	setMaxStatNamesLength(length: number) {
+		this.maxStatNamesLength = length;
+		this.oMaxStatNamesLength = length / ScreenResolution.getScreenMinXY(1);
+	}
+
+	resize() {
+		super.resize();
+		this.maxStatNamesLength = ScreenResolution.getScreenMinXY(this.oMaxStatNamesLength);
 	}
 
 	/**
