@@ -611,8 +611,8 @@ export class SpecialElements {
 		texture.needsUpdate = true;
 		textureMountain.material = Manager.GL.createMaterial({ texture, side: THREE.BackSide });
 		textureMountain.material.polygonOffset = true;
-		textureMountain.material.polygonOffsetFactor = 1;
-		textureMountain.material.polygonOffsetUnits = 1;
+		textureMountain.material.polygonOffsetFactor = 0.02;
+		textureMountain.material.polygonOffsetUnits = 2;
 		this.texturesMountains.set(id, textureMountain);
 	}
 
